@@ -15,7 +15,7 @@ To create a key, see [Access keys and SDK access](uploading.md#access-keys-and-s
 | Setting | Value |
 |---------|-------|
 | **Endpoint** | `https://s3.rumptycloud.com` |
-| **Region** | `los1` (configs that still use the previous value, `olas-closet`, keep working) |
+| **Region** | `los1` (if your config uses the previous value, `olas-closet`, switch it to `los1`) |
 | **Addressing** | Path-style (`forcePathStyle: true`, `addressing_style: "path"`) |
 | **Bucket** | The S3 bucket name shown on the bucket's **Access keys** tab |
 

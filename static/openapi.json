@@ -6511,7 +6511,7 @@
           "region": {
             "type": "string",
             "description": "S3 region to configure in your client.",
-            "example": "olas-closet"
+            "example": "los1"
           },
           "bucket": {
             "type": "string",
