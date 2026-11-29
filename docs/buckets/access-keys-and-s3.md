@@ -15,7 +15,7 @@ To create a key, see [Access keys and SDK access](uploading.md#access-keys-and-s
 | Setting | Value |
 |---------|-------|
 | **Endpoint** | `https://s3.rumptycloud.com` |
-| **Region** | `olas-closet` |
+| **Region** | `los1` (configs that still use the previous value, `olas-closet`, keep working) |
 | **Addressing** | Path-style (`forcePathStyle: true`, `addressing_style: "path"`) |
 | **Bucket** | The S3 bucket name shown on the bucket's **Access keys** tab |
 
@@ -76,7 +76,7 @@ from botocore.config import Config
 s3 = boto3.client(
     "s3",
     endpoint_url="https://s3.rumptycloud.com",
-    region_name="olas-closet",
+    region_name="los1",
     aws_access_key_id="<your-key>",
     aws_secret_access_key="<your-secret>",
     config=Config(s3={"addressing_style": "path"}),
@@ -144,7 +144,7 @@ import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const s3 = new S3Client({
-  region: "olas-closet",
+  region: "los1",
   endpoint: "https://s3.rumptycloud.com",
   credentials: {
     accessKeyId: process.env.RUMPTY_ACCESS_KEY_ID,
@@ -198,7 +198,7 @@ Large files work the same way with multipart uploads: browsers may send `PUT`, `
 ```bash
 export AWS_ACCESS_KEY_ID=<your-key>
 export AWS_SECRET_ACCESS_KEY=<your-secret>
-export AWS_DEFAULT_REGION=olas-closet
+export AWS_DEFAULT_REGION=los1
 
 aws s3 sync ./site s3://<bucket-name>/site --endpoint-url https://s3.rumptycloud.com
 ```
@@ -212,7 +212,7 @@ provider = Other
 access_key_id = <your-key>
 secret_access_key = <your-secret>
 endpoint = https://s3.rumptycloud.com
-region = olas-closet
+region = los1
 ```
 
 ```bash
@@ -241,7 +241,7 @@ If a bulk import needs more, split it across several keys or contact support.
 
 **`AccessDenied`**: the key is missing the permission for that operation (see [Permissions](#permissions)), the key was revoked, or the request targets a different bucket from the one the key belongs to. A newly created key can take a few seconds before it works.
 
-**`SignatureDoesNotMatch`**: usually a mistyped secret, or a region other than `olas-closet`.
+**`SignatureDoesNotMatch`**: usually a mistyped or truncated secret key.
 
 **CORS error in the browser** (`No 'Access-Control-Allow-Origin' header is present`, or a failed `OPTIONS` request): the page's origin isn't in the bucket's [allowed origins](#browser-uploads-cors). Compare the `Origin` request header in your browser's network tab with the list, including `www`, `http` vs `https`, and the port. Changes take up to a minute to apply.
 
