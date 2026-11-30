@@ -147,6 +147,7 @@ const sidebars: SidebarsConfig = {
             'cli/exec',
             'cli/vm',
             'cli/load-balancer',
+            'cli/api-key',
             'cli/expose',
             'cli/sync',
             'cli/mcp',
