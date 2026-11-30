@@ -19,7 +19,33 @@ const config: Config = {
 
   i18n: { defaultLocale: 'en', locales: ['en'] },
 
-  plugins: [docsSearch, llms],
+  plugins: [
+    docsSearch,
+    llms,
+    [
+      '@docusaurus/plugin-client-redirects',
+      {
+        // Each section's bare URL (e.g. /cli) has no page of its own and
+        // returned 403; send it to the section's first page.
+        redirects: [
+          {from: '/getting-started', to: '/getting-started/introduction'},
+          {from: '/virtual-machines', to: '/virtual-machines/introduction'},
+          {from: '/deployments', to: '/deployments/introduction'},
+          {from: '/one-click-apps', to: '/one-click-apps/introduction'},
+          {from: '/kubernetes', to: '/kubernetes/introduction'},
+          {from: '/volumes', to: '/volumes/introduction'},
+          {from: '/buckets', to: '/buckets/introduction'},
+          {from: '/databases', to: '/databases/introduction'},
+          {from: '/networking', to: '/networking/private-networking'},
+          {from: '/firewall-policies', to: '/firewall-policies/introduction'},
+          {from: '/cli', to: '/cli/introduction'},
+          {from: '/billing', to: '/billing/introduction'},
+          {from: '/audit-logs', to: '/audit-logs/introduction'},
+          {from: '/settings', to: '/settings/introduction'},
+        ],
+      },
+    ],
+  ],
   clientModules: ['./src/clientModules/docChrome.ts'],
 
   headTags: [
