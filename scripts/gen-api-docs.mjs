@@ -54,6 +54,35 @@ async function loadSpec() {
   return spec;
 }
 
+// Operations and tags marked `x-internal: true` (login, signup and other
+// console flows) are served by the API at /openapi.json for client
+// generators but kept out of the public reference and the bundled download.
+// Components only those operations use are dropped too.
+function dropInternal(spec) {
+  spec.tags = spec.tags.filter(t => !t['x-internal']);
+  for (const [p, item] of Object.entries(spec.paths)) {
+    for (const m of Object.keys(item)) if (item[m]?.['x-internal']) delete item[m];
+    if (!METHODS.some(m => item[m])) delete spec.paths[p];
+  }
+  const keep = new Set();
+  const visit = node => {
+    if (!node || typeof node !== 'object') return;
+    const ref = node.$ref;
+    if (typeof ref === 'string' && ref.startsWith('#/components/') && !keep.has(ref)) {
+      keep.add(ref);
+      const [, , section, name] = ref.split('/');
+      visit(spec.components[section]?.[name]);
+    }
+    for (const v of Object.values(node)) visit(v);
+  };
+  visit(spec.paths);
+  for (const [section, entries] of Object.entries(spec.components)) {
+    if (section === 'securitySchemes') continue;
+    for (const name of Object.keys(entries)) if (!keep.has(`#/components/${section}/${name}`)) delete entries[name];
+  }
+  return spec;
+}
+
 // ---------- schema helpers ----------
 function makeResolver(spec) {
   const deref = (node, seen = new Set()) => {
@@ -302,7 +331,7 @@ async function main() {
     console.warn(`[api:gen] spec not found at ${specDir}; keeping committed API docs.`);
     return;
   }
-  const spec = await loadSpec();
+  const spec = dropInternal(await loadSpec());
   const deref = makeResolver(spec);
 
   const byTag = new Map(spec.tags.map(t => [t.name, {tag: t, ops: []}]));
