@@ -140,6 +140,7 @@ const sidebars: SidebarsConfig = {
           items: [
             'cli/introduction',
             'cli/login',
+            'cli/whoami',
             'cli/workspaces',
             'cli/ssh',
             'cli/copy',
