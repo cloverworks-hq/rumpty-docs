@@ -1,7 +1,7 @@
 ---
 title: "Update your profile"
 sidebar_label: "Update your profile"
-description: "Updates your billing details."
+description: "Updates your display name and billing details."
 sidebar_class_name: api-sidebar-item api-sidebar-item--patch
 hide_table_of_contents: true
 custom_edit_url: null
@@ -18,8 +18,12 @@ import {ApiPage, ApiMain, ApiAside, Endpoint, Param, ParamChildren, ResponseBloc
 
 <Endpoint method={"PATCH"} path={"/v1/me"} />
 
-Updates your billing details. Only the fields you send are changed. Send an empty string to
-clear a field.
+Updates your display name and billing details. Only the fields you send are changed. Send an
+empty string to clear a field.
+
+Your display name is shown to other members of your workspaces and in audit logs; when it is
+empty, your username is shown. Accounts created with Google start with the name from the
+Google account.
 
 Your billing country decides the tax applied to your invoices and the currency amounts are
 displayed and charged in. A tax ID marks you as a business customer and is printed on your
@@ -32,6 +36,12 @@ Returns your full profile, the same shape as [Get your profile](/api/account/get
 Send your [API key](/api#authentication) as `Authorization: Bearer <token>`.
 
 ## Request body
+
+<Param name={"display_name"} type={"string"} constraints={"max length 64"}>
+
+The name other members see. Whitespace is trimmed and collapsed; control characters are rejected. Send `""` to clear it.
+
+</Param>
 
 <Param name={"billing_country"} type={"string"}>
 
@@ -78,6 +88,12 @@ Your user ID.
 <Param name={"username"} type={"string"} required>
 
 Your username.
+
+</Param>
+
+<Param name={"display_name"} type={"string"}>
+
+Your display name, or `""` if you haven't set one.
 
 </Param>
 
@@ -213,6 +229,24 @@ Whether the account was created through a referral link.
 <Param name={"referred_by_code"} type={"string"}>
 
 The invite code used at signup. Omitted when you were not referred.
+
+</Param>
+
+<Param name={"has_password"} type={"boolean"} required>
+
+Whether the account can sign in with a password. False for accounts created with Google that never set one.
+
+</Param>
+
+<Param name={"closure_requested_at"} type={"string (date-time) | null"} required>
+
+When you asked to close the account, or null if no closure is pending.
+
+</Param>
+
+<Param name={"closure_scheduled_at"} type={"string (date-time) | null"} required>
+
+When a pending closure takes effect, or null if no closure is pending.
 
 </Param>
 

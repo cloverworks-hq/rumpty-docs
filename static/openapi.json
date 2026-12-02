@@ -437,9 +437,12 @@
           "verified",
           "joined_at",
           "auth_method",
+          "has_password",
           "billing_status",
           "two_factor_enabled",
-          "signed_up_via_referral"
+          "signed_up_via_referral",
+          "closure_requested_at",
+          "closure_scheduled_at"
         ],
         "properties": {
           "uid": {
@@ -449,6 +452,10 @@
           "username": {
             "type": "string",
             "description": "Your username."
+          },
+          "display_name": {
+            "type": "string",
+            "description": "Your display name, or `\"\"` if you haven't set one."
           },
           "email": {
             "type": "string",
@@ -515,6 +522,26 @@
           "referred_by_code": {
             "type": "string",
             "description": "The invite code used at signup. Omitted when you were not referred."
+          },
+          "has_password": {
+            "type": "boolean",
+            "description": "Whether the account can sign in with a password. False for accounts created with Google that never set one."
+          },
+          "closure_requested_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When you asked to close the account, or null if no closure is pending."
+          },
+          "closure_scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When a pending closure takes effect, or null if no closure is pending."
           },
           "api_key": {
             "type": "object",
@@ -887,6 +914,10 @@
           "username": {
             "type": "string",
             "description": "The user's username."
+          },
+          "display_name": {
+            "type": "string",
+            "description": "The user's display name. Omitted when they haven't set one."
           }
         }
       },
@@ -915,6 +946,10 @@
           "username": {
             "type": "string",
             "description": "The member's username."
+          },
+          "display_name": {
+            "type": "string",
+            "description": "The member's display name. Omitted when they haven't set one; show the username instead."
           },
           "email": {
             "type": "string",
@@ -7130,7 +7165,7 @@
           },
           "targets": {
             "type": "array",
-            "description": "Health of each target VM. `healthy_targets` counts the `healthy` ones.",
+            "description": "Health of each target VM. Normally `healthy_targets` counts the `healthy` ones. When\nper-target health can't be read, running targets are `unknown` and `healthy_targets`\ncomes from the load balancer as a whole.\n",
             "items": {
               "type": "object",
               "required": [
@@ -9219,7 +9254,7 @@
         "operationId": "updateMe",
         "summary": "Update your profile",
         "x-slug": "update-your-profile",
-        "description": "Updates your billing details. Only the fields you send are changed. Send an empty string to\nclear a field.\n\nYour billing country decides the tax applied to your invoices and the currency amounts are\ndisplayed and charged in. A tax ID marks you as a business customer and is printed on your\ninvoices.\n\nReturns your full profile, the same shape as [Get your profile](/api/account/get-your-profile).\n",
+        "description": "Updates your display name and billing details. Only the fields you send are changed. Send an\nempty string to clear a field.\n\nYour display name is shown to other members of your workspaces and in audit logs; when it is\nempty, your username is shown. Accounts created with Google start with the name from the\nGoogle account.\n\nYour billing country decides the tax applied to your invoices and the currency amounts are\ndisplayed and charged in. A tax ID marks you as a business customer and is printed on your\ninvoices.\n\nReturns your full profile, the same shape as [Get your profile](/api/account/get-your-profile).\n",
         "tags": [
           "Account"
         ],
@@ -9230,6 +9265,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "display_name": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "The name other members see. Whitespace is trimmed and collapsed; control characters are rejected. Send `\"\"` to clear it.",
+                    "example": "Ada Lovelace"
+                  },
                   "billing_country": {
                     "type": "string",
                     "description": "Your tax residence as a 2-letter ISO 3166-1 country code. Trimmed and upper-cased. Send `\"\"` to clear it, in which case the country detected at signup is used again.",
@@ -9351,7 +9392,7 @@
         "operationId": "getAcceptableUsePolicyStatus",
         "summary": "Get acceptable use policy status",
         "x-slug": "get-acceptable-use-policy-status",
-        "description": "Reports whether you have accepted the current versions of the policies that make up the\nacceptable use policy: the privacy and data policy (`privacy_data_policy`) and the fair use\npolicy (`fair_use_policy`).\n\n`accepted` is `true` only when every policy is accepted at its current version. Until then,\ncreating a VM, a deployment or an app returns `428 Precondition Required` with\n`action: accept_acceptable_use_policy`. Accept with\n[Accept the acceptable use policy](/api/account/accept-the-acceptable-use-policy).\n",
+        "description": "Reports whether you have accepted the current versions of RumptyCloud's policies: the\nprivacy policy (`privacy_data_policy`), the data processing agreement\n(`data_processing_agreement`) and the fair use policy (`fair_use_policy`). Each entry's\n`accepted` says whether you accepted that exact version.\n\n`accepted` at the top level is `true` once you have accepted the privacy policy (current or\nan earlier version) and the fair use policy. Until then, creating a VM, a deployment or an\napp returns `428 Precondition Required` with `action: accept_acceptable_use_policy`. Accept\nwith [Accept the acceptable use policy](/api/account/accept-the-acceptable-use-policy).\n",
         "tags": [
           "Account"
         ],
@@ -9383,7 +9424,12 @@
                     "policies": [
                       {
                         "policy_key": "privacy_data_policy",
-                        "version": "2026-06-03",
+                        "version": "2026-11-27",
+                        "accepted": false
+                      },
+                      {
+                        "policy_key": "data_processing_agreement",
+                        "version": "2026-11-27",
                         "accepted": false
                       },
                       {
@@ -9448,15 +9494,21 @@
                     "policies": [
                       {
                         "policy_key": "privacy_data_policy",
-                        "version": "2026-06-03",
+                        "version": "2026-11-27",
                         "accepted": true,
-                        "accepted_at": "2026-11-18T10:20:31Z"
+                        "accepted_at": "2026-11-27T10:20:31Z"
+                      },
+                      {
+                        "policy_key": "data_processing_agreement",
+                        "version": "2026-11-27",
+                        "accepted": true,
+                        "accepted_at": "2026-11-27T10:20:31Z"
                       },
                       {
                         "policy_key": "fair_use_policy",
                         "version": "2026-06-03",
                         "accepted": true,
-                        "accepted_at": "2026-11-18T10:20:31Z"
+                        "accepted_at": "2026-11-27T10:20:31Z"
                       }
                     ]
                   }
@@ -9941,6 +9993,148 @@
       }
     },
     "/v1/workspaces/{workspace_uid}": {
+      "patch": {
+        "operationId": "updateWorkspace",
+        "summary": "Update a workspace",
+        "x-slug": "update-a-workspace",
+        "description": "Changes a workspace's name and description. Only the fields you send are changed; send `\"\"`\nto clear the description. The `slug` never changes, because URLs and resource names are\nbuilt from it.\n\nRequires the owner or admin role.\n",
+        "tags": [
+          "Workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceUid"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "New name. Whitespace is trimmed and collapsed; it must contain a letter or digit.",
+                    "example": "Production"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "New description. Trimmed. Send `\"\"` to clear it.",
+                    "example": "Customer-facing services"
+                  }
+                }
+              },
+              "example": {
+                "name": "Production",
+                "description": "Customer-facing services"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The workspace was updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/Workspace"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "message": "workspace updated",
+                  "data": {
+                    "uid": "019a8f2c-1d2e-7f3a-8b4c-5d6e7f8a9b0c",
+                    "name": "Production",
+                    "slug": "staging-019a8f2c",
+                    "description": "Customer-facing services",
+                    "is_default": false,
+                    "vm_exec_enabled": false,
+                    "created_at": "2026-11-18T10:24:00Z",
+                    "updated_at": "2026-12-02T09:10:00Z",
+                    "role": "owner",
+                    "permissions": [
+                      "workspace.read",
+                      "workspace.manage",
+                      "resource.write",
+                      "runtime.connect",
+                      "secrets.read",
+                      "secrets.manage",
+                      "members.manage",
+                      "audit.read",
+                      "billing.read",
+                      "billing.manage",
+                      "workspace.transfer",
+                      "workspace.delete"
+                    ],
+                    "member_count": 0
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: `workspace name cannot be empty`, `workspace name must contain alphanumeric characters`, or a value over its length limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "workspace name cannot be empty",
+                  "code": 400
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "You are not a member of this workspace (`workspace not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "workspace not found",
+                  "code": 404
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "200",
+          "400",
+          "401",
+          "403",
+          "404"
+        ]
+      },
       "delete": {
         "operationId": "deleteWorkspace",
         "summary": "Delete a workspace",
@@ -10012,6 +10206,109 @@
           },
           "404": {
             "description": "No workspace with this `uid` is owned by you (`workspace not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "workspace not found",
+                  "code": 404
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403",
+          "404"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_uid}/leave": {
+      "post": {
+        "operationId": "leaveWorkspace",
+        "summary": "Leave a workspace",
+        "x-slug": "leave-a-workspace",
+        "description": "Removes your own membership from a workspace. You lose access to it straight away; its\nresources stay with the workspace.\n\nAny member can leave except the owner, who must transfer ownership or delete the workspace\ninstead. To remove someone else, use [Remove a member](/api/workspaces/remove-a-member).\n\nReturns the membership that was removed.\n",
+        "tags": [
+          "Workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "You left the workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorkspaceMember"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "message": "left workspace",
+                  "data": {
+                    "uid": "019a8f31-6b7c-7d8e-9f0a-1b2c3d4e5f6a",
+                    "user_uid": "0199c4d1-2a3b-7c4d-8e5f-6a7b8c9d0e1f",
+                    "username": "ada",
+                    "display_name": "Ada Lovelace",
+                    "email": "ada@example.com",
+                    "role": "developer",
+                    "permissions": [
+                      "workspace.read",
+                      "resource.write",
+                      "runtime.connect",
+                      "secrets.read"
+                    ],
+                    "status": "active",
+                    "joined_at": "2026-11-18T10:24:00Z",
+                    "is_current_user": true
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You are the owner (`the workspace owner cannot leave; transfer ownership or delete the workspace`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "the workspace owner cannot leave; transfer ownership or delete the workspace",
+                  "code": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You are not a member of this workspace (`workspace not found`).",
             "content": {
               "application/json": {
                 "schema": {

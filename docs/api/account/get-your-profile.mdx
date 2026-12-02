@@ -65,6 +65,12 @@ Your username.
 
 </Param>
 
+<Param name={"display_name"} type={"string"}>
+
+Your display name, or `""` if you haven't set one.
+
+</Param>
+
 <Param name={"email"} type={"string"} required>
 
 Your email address.
@@ -197,6 +203,24 @@ Whether the account was created through a referral link.
 <Param name={"referred_by_code"} type={"string"}>
 
 The invite code used at signup. Omitted when you were not referred.
+
+</Param>
+
+<Param name={"has_password"} type={"boolean"} required>
+
+Whether the account can sign in with a password. False for accounts created with Google that never set one.
+
+</Param>
+
+<Param name={"closure_requested_at"} type={"string (date-time) | null"} required>
+
+When you asked to close the account, or null if no closure is pending.
+
+</Param>
+
+<Param name={"closure_scheduled_at"} type={"string (date-time) | null"} required>
+
+When a pending closure takes effect, or null if no closure is pending.
 
 </Param>
 

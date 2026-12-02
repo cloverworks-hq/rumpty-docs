@@ -111,7 +111,9 @@ Why health data is unavailable. Only set when `status` is `unknown`.
 
 <Param name={"targets"} type={"array of objects"} required>
 
-Health of each target VM. `healthy_targets` counts the `healthy` ones.
+Health of each target VM. Normally `healthy_targets` counts the `healthy` ones. When
+per-target health can't be read, running targets are `unknown` and `healthy_targets`
+comes from the load balancer as a whole.
 
 <ParamChildren label={"item attributes"}>
 
