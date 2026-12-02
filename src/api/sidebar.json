@@ -51,7 +51,9 @@
         "items": [
           "api/workspaces/list-workspaces",
           "api/workspaces/create-a-workspace",
+          "api/workspaces/update-a-workspace",
           "api/workspaces/delete-a-workspace",
+          "api/workspaces/leave-a-workspace",
           "api/workspaces/get-notification-settings",
           "api/workspaces/update-notification-settings",
           "api/workspaces/get-workspace-settings",

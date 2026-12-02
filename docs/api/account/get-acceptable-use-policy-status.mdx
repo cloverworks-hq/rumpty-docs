@@ -1,7 +1,7 @@
 ---
 title: "Get acceptable use policy status"
 sidebar_label: "Get acceptable use policy status"
-description: "Reports whether you have accepted the current versions of the policies that make up the acceptable use policy: the privacy and data policy (privacydatapolicy) and the fair use policy (fairusepolicy)."
+description: "Reports whether you have accepted the current versions of RumptyCloud's policies: the privacy policy (privacydatapolicy), the data processing agreement (dataprocessingagreement) and the fair use policy (fairusepolicy)."
 sidebar_class_name: api-sidebar-item api-sidebar-item--get
 hide_table_of_contents: true
 custom_edit_url: null
@@ -18,14 +18,15 @@ import {ApiPage, ApiMain, ApiAside, Endpoint, Param, ParamChildren, ResponseBloc
 
 <Endpoint method={"GET"} path={"/v1/policies/acceptable-use"} />
 
-Reports whether you have accepted the current versions of the policies that make up the
-acceptable use policy: the privacy and data policy (`privacy_data_policy`) and the fair use
-policy (`fair_use_policy`).
+Reports whether you have accepted the current versions of RumptyCloud's policies: the
+privacy policy (`privacy_data_policy`), the data processing agreement
+(`data_processing_agreement`) and the fair use policy (`fair_use_policy`). Each entry's
+`accepted` says whether you accepted that exact version.
 
-`accepted` is `true` only when every policy is accepted at its current version. Until then,
-creating a VM, a deployment or an app returns `428 Precondition Required` with
-`action: accept_acceptable_use_policy`. Accept with
-[Accept the acceptable use policy](/api/account/accept-the-acceptable-use-policy).
+`accepted` at the top level is `true` once you have accepted the privacy policy (current or
+an earlier version) and the fair use policy. Until then, creating a VM, a deployment or an
+app returns `428 Precondition Required` with `action: accept_acceptable_use_policy`. Accept
+with [Accept the acceptable use policy](/api/account/accept-the-acceptable-use-policy).
 
 ## Authentication
 
@@ -168,7 +169,12 @@ result = response.json()
     "policies": [
       {
         "policy_key": "privacy_data_policy",
-        "version": "2026-06-03",
+        "version": "2026-11-27",
+        "accepted": false
+      },
+      {
+        "policy_key": "data_processing_agreement",
+        "version": "2026-11-27",
         "accepted": false
       },
       {
