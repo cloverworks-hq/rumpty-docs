@@ -21,7 +21,7 @@ RumptyCloud runs on prepaid credit: usage draws down from your cloud credit bala
 
 ### Fund or redeem credit
 
-- Click **+ Fund cloud credit**, choose an amount, and click **Continue to payment** to complete a secure checkout. You can save the card during checkout for faster top-ups later
+- Click **+ Fund cloud credit**, choose an amount, and click **Continue to payment** to complete a secure checkout. You can save the card during checkout so your bill can be paid automatically. See [Saved cards and automatic payments](/billing/saved-cards)
 - To redeem a promo, go to the **Wallet** tab, enter a **Promo code**, and click **Apply code**. You can hold one promo at a time; opting out forfeits any unspent promo credit
 
 ## Billing tabs
@@ -69,7 +69,7 @@ Free allowances active for this cycle, with used and remaining amounts. Resource
 - If credit does not cover what you owe, an **Outstanding balance** banner appears on the Billing page. Add funds to your wallet, then click **Settle from wallet** to mark the invoices paid and clear your account
 - Stopped VMs and idle databases are still billed. Delete resources you no longer need to stop charges
 - The billing cycle end date is also shown in your profile under **Account → Billing cycle**
-- Everything is billed in USD. Depending on your region, amounts may be displayed in your local currency; this is display only
+- Your cloud credit and invoices are kept in USD. Nigerian accounts pay in naira and are charged exactly the amount entered; other accounts pay in US dollars
 
 ## AI inference tokens
 
