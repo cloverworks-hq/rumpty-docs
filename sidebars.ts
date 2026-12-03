@@ -160,6 +160,7 @@ const sidebars: SidebarsConfig = {
       collapsible: false,
       items: [
         'billing/introduction',
+        'billing/saved-cards',
         'audit-logs/introduction',
         {
           type: 'category',
