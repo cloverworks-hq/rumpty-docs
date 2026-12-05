@@ -35,9 +35,9 @@ Choose compute, memory, and storage. Version is selected separately.
 | Plan | Price | CPU | Memory | Storage |
 |------|-------|-----|--------|---------|
 | **Playground** | Free | 0.5 vCPU | 256 MB | 1 GiB |
-| **Seed** | $1.15/mo | 1 CPU | 512 MB | 5 GB |
-| **Sprout** | $2.70/mo | 1 CPU | 1 GB | 10 GB |
-| **Bloom** | $4.60/mo | 1 CPU | 2 GB | 20 GB |
+| **Seed** | $2.00/mo (NGN 2,700.00) | 1 CPU | 512 MB | 5 GiB |
+| **Sprout** | $3.00/mo (NGN 4,050.00) | 1 CPU | 1 GB | 15 GiB |
+| **Bloom** | $7.00/mo (NGN 9,450.00) | 2 CPU | 2 GB | 30 GiB |
 
 Each account can run up to 2 free Playground databases at a time, across all engines and workspaces. Deleting one frees its slot once the deletion finishes.
 
