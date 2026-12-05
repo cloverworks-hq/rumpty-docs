@@ -74,6 +74,7 @@ These flags work with any command:
 |---------|-------------|
 | [`login`](./login) | Authenticate with Rumpty |
 | [`logout`](./login#logout) | Remove the local Rumpty session |
+| [`whoami`](./whoami) | Show the logged-in account |
 | [`ssh`](./ssh) | Open an SSH session to a workspace VM |
 | [`sync`](./sync) | Sync a local folder to a bucket in object storage |
 | [`copy`](./copy) (alias `cp`) | Copy files between your machine and a VM |
