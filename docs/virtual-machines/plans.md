@@ -11,10 +11,12 @@ Choose a compute plan when creating a VM. Prices are per month; usage accrues pr
 | Plan | Price | vCPU | Memory | Storage | Bandwidth |
 |------|-------|------|--------|---------|-----------|
 | **Ephemeral Trial** | Free | 1 vCPU | 512 MB | 5 GB SSD | Down 50 Mbps / Up 50 Mbps |
-| **Launch** | $1.55/mo | 1 vCPU | 512 MB | 10 GB SSD | Down 100 Mbps / Up 100 Mbps |
-| **Micro** | $2.70/mo | 1 vCPU | 1 GB | 20 GB SSD | Down 100 Mbps / Up 100 Mbps |
-| **Core** | $4.60/mo | 1 vCPU | 2 GB | 30 GB SSD | Down 250 Mbps / Up 250 Mbps |
-| **Scale** | $6.15/mo | 2 vCPU | 2 GB | 50 GB SSD | Down 500 Mbps / Up 500 Mbps |
+| **Launch** | $2.00/mo (NGN 2,700.00) | 1 vCPU | 512 MB | 10 GB SSD | Down 100 Mbps / Up 100 Mbps |
+| **Micro** | $3.00/mo (NGN 4,050.00) | 1 vCPU | 1 GB | 20 GB SSD | Down 100 Mbps / Up 100 Mbps |
+| **Core** | $5.00/mo (NGN 6,750.00) | 1 vCPU | 2 GB | 30 GB SSD | Down 250 Mbps / Up 250 Mbps |
+| **Scale** | $7.00/mo (NGN 9,450.00) | 2 vCPU | 2 GB | 50 GB SSD | Down 500 Mbps / Up 500 Mbps |
+| **Power** | $10.00/mo (NGN 13,500.00) | 2 vCPU | 4 GB | 80 GB SSD | Down 750 Mbps / Up 750 Mbps |
+| **Ultra** | $18.52/mo (NGN 25,002.00) | 4 vCPU | 8 GB | 160 GB SSD | Down 1000 Mbps / Up 1000 Mbps |
 
 ## Ephemeral Trial details
 
