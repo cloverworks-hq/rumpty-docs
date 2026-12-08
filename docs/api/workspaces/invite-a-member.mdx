@@ -26,7 +26,8 @@ invited email address, and accepts. See
 Invitations expire after 72 hours. Use
 [Resend an invitation](/api/workspaces/resend-an-invitation) to send a fresh link.
 
-Requires the owner or admin role. Admins cannot invite someone as `admin`.
+Requires the owner or admin role. Admins cannot invite someone as `admin` or `billing`, and
+only the owner can resend or revoke a `billing` invitation.
 
 ## Authentication
 
@@ -56,7 +57,7 @@ Email address to invite. It is trimmed and lower-cased before use.
 
 </Param>
 
-<Param name={"role"} type={"string"} required enumValues={["admin","developer","viewer"]}>
+<Param name={"role"} type={"string"} required enumValues={["admin","developer","viewer","billing"]}>
 
 Role the invitee gets when they accept.
 
@@ -98,7 +99,7 @@ The invited email address, lower-cased.
 
 </Param>
 
-<Param name={"role"} type={"string"} required enumValues={["admin","developer","viewer"]}>
+<Param name={"role"} type={"string"} required enumValues={["admin","developer","viewer","billing"]}>
 
 Role the invitee gets when they accept.
 
@@ -158,9 +159,9 @@ The user's display name. Omitted when they haven't set one.
 
 | Status | Meaning |
 |---|---|
-| `400` | Validation failed: `email and role are required`, `a valid email address is required`, or `role must be admin, developer, or viewer`. |
+| `400` | Validation failed: `email and role are required`, `a valid email address is required`, or `role must be admin, developer, viewer, or billing`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
-| `403` | Your role cannot manage members, or you are an admin inviting someone as `admin` (`admins cannot assign the admin role`). |
+| `403` | Your role cannot manage members, or you are an admin inviting someone as `admin` (`admins cannot assign the admin role`) or `billing` (`only the workspace owner can assign the billing role`). |
 | `409` | Conflict: `you are already a member of this workspace` (you invited yourself), `user is already a member of this workspace`, or `a pending invitation already exists for this email`. |
 | `429` | Rate limit exceeded. Wait the number of seconds in the `Retry-After` header before retrying. |
 

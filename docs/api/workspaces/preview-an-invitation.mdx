@@ -75,7 +75,7 @@ The invited email address.
 
 </Param>
 
-<Param name={"role"} type={"string"} required enumValues={["admin","developer","viewer"]}>
+<Param name={"role"} type={"string"} required enumValues={["admin","developer","viewer","billing"]}>
 
 Role you get when you accept.
 
@@ -129,13 +129,13 @@ Whether this is the owner's default workspace.
 
 </Param>
 
-<Param name={"role"} type={"string"} enumValues={["owner","admin","developer","viewer"]}>
+<Param name={"role"} type={"string"} enumValues={["owner","admin","developer","viewer","billing"]}>
 
 Your role in the workspace. Omitted when not known in this context.
 
 </Param>
 
-<Param name={"permissions"} type={"array of strings"} enumValues={["workspace.read","workspace.manage","resource.write","runtime.connect","secrets.read","secrets.manage","members.manage","audit.read","billing.read","billing.manage","workspace.transfer","workspace.delete"]}>
+<Param name={"permissions"} type={"array of strings"} enumValues={["workspace.read","workspace.manage","resource.write","runtime.connect","secrets.read","secrets.manage","members.manage","audit.read","billing.read","billing.manage","workspace.transfer","workspace.delete","workspace.leave"]}>
 
 The permissions your role grants. Omitted when not known in this context.
 

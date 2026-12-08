@@ -112,7 +112,10 @@
           "api/billing/get-billing-summary",
           "api/billing/list-invoices",
           "api/billing/get-an-invoice",
-          "api/billing/download-an-invoice-pdf"
+          "api/billing/download-an-invoice-pdf",
+          "api/billing/get-a-workspaces-billing",
+          "api/billing/get-the-workspace-owners-wallet-balance",
+          "api/billing/list-the-workspace-owners-saved-cards"
         ]
       }
     ]

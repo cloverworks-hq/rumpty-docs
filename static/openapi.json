@@ -763,7 +763,8 @@
           "owner",
           "admin",
           "developer",
-          "viewer"
+          "viewer",
+          "billing"
         ],
         "description": "A member's role in a workspace."
       },
@@ -781,9 +782,10 @@
           "billing.read",
           "billing.manage",
           "workspace.transfer",
-          "workspace.delete"
+          "workspace.delete",
+          "workspace.leave"
         ],
-        "description": "A permission granted by a workspace role."
+        "description": "A permission granted by a workspace role. `workspace.leave` lets a member leave and can't be granted to an API key."
       },
       "Workspace": {
         "type": "object",
@@ -1021,7 +1023,8 @@
             "enum": [
               "admin",
               "developer",
-              "viewer"
+              "viewer",
+              "billing"
             ],
             "description": "Role the invitee gets when they accept."
           },
@@ -1075,7 +1078,8 @@
             "enum": [
               "admin",
               "developer",
-              "viewer"
+              "viewer",
+              "billing"
             ],
             "description": "Role the invitee gets when they accept."
           },
@@ -1132,7 +1136,8 @@
             "enum": [
               "admin",
               "developer",
-              "viewer"
+              "viewer",
+              "billing"
             ],
             "description": "Role you get when you accept."
           },
@@ -7216,6 +7221,73 @@
           }
         }
       },
+      "WorkspaceBilling": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingSummary"
+              }
+            ],
+            "description": "Same shape as [Get billing summary](/api/billing/get-billing-summary), narrowed to this workspace. `free_allowances` is always empty."
+          },
+          "payer": {
+            "$ref": "#/components/schemas/WorkspaceBillingPayer"
+          },
+          "account_wide_costs_excluded": {
+            "type": "boolean",
+            "description": "Always `true`. Costs that belong to the owner's account rather than one workspace are not in `summary`.",
+            "example": true
+          }
+        }
+      },
+      "WorkspaceBillingPayer": {
+        "type": "object",
+        "description": "The account that pays for the workspace, the workspace owner's. Card fields are empty when the owner has no saved card.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The owner's display name",
+            "or their username if they have none.": null,
+            "example": "Ope"
+          },
+          "email": {
+            "type": "string",
+            "description": "The owner's email address.",
+            "example": "ope@example.com"
+          },
+          "billing_status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "past_due",
+              "suspended",
+              "terminated"
+            ],
+            "description": "The owner's billing status. See [Get your profile](/api/account/get-your-profile).",
+            "example": "active"
+          },
+          "card_type": {
+            "type": "string",
+            "description": "Brand of the owner's default card.",
+            "example": "visa"
+          },
+          "card_last4": {
+            "type": "string",
+            "description": "Last four digits of the owner's default card.",
+            "example": "4081"
+          },
+          "card_exp_month": {
+            "type": "string",
+            "example": "12"
+          },
+          "card_exp_year": {
+            "type": "string",
+            "example": "2028"
+          }
+        }
+      },
       "WalletSummary": {
         "type": "object",
         "required": [
@@ -9014,6 +9086,21 @@
           }
         }
       },
+      "WorkspaceBillingForbidden": {
+        "description": "Your role or API key lacks the billing permission the endpoint needs (`you do not have permission to perform this action`), the workspace in the path doesn't match `X-Workspace-Slug`, or your email address is not verified (`action: verify_email`).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "success": false,
+              "message": "you do not have permission to perform this action",
+              "code": 403
+            }
+          }
+        }
+      },
       "BillingForbidden": {
         "description": "Your email address is not verified (`action: verify_email`), or your account is suspended for abuse (`action: account_suspended`).",
         "content": {
@@ -9084,7 +9171,7 @@
     {
       "name": "Workspaces",
       "x-slug": "workspaces",
-      "description": "Workspaces group resources and the people who can manage them. Every VM, snapshot and SSH key\nlives in a workspace, and most endpoints act on the workspace named in the `X-Workspace-Slug`\nheader.\n\n**Roles.** Each member has one role:\n\n| Role | Can |\n|---|---|\n| `owner` | Everything, including billing and deleting the workspace. Each workspace has exactly one owner, the person who created it. |\n| `admin` | Manage resources, settings, members and invitations, read the audit log, and delete SSH keys other members added to the workspace. Cannot invite or promote other admins, or change or remove another admin. |\n| `developer` | Create, change and delete resources, connect to them, and manage secrets and their own SSH keys. |\n| `viewer` | Read-only access to the workspace's resources. |\n\n**API keys.** A personal API key is also limited to the `permissions` on that key. The role and\nthe key both have to allow an action. Keys created without a permission list, including keys\ncreated before permissions existed, can read and change resources, connect to them, and manage\nsecrets. They cannot manage billing, members, audit, or delete the workspace unless you grant\nthose permissions when you create the key.\n\n**Workspace UID and slug.** Routes under `/v1/workspaces/{workspace_uid}/...` (notifications,\nsettings, members and invitations) need both the workspace's `uid` in the path and its slug in\n`X-Workspace-Slug`. They must name the same workspace, otherwise the request fails with `403`\n(`workspace not found or access denied`). Listing, creating and deleting workspaces, and the\n`/v1/workspace-invitations/{token}` routes, do not use the header.\n"
+      "description": "Workspaces group resources and the people who can manage them. Every VM, snapshot and SSH key\nlives in a workspace, and most endpoints act on the workspace named in the `X-Workspace-Slug`\nheader.\n\n**Roles.** Each member has one role:\n\n| Role | Can |\n|---|---|\n| `owner` | Everything, including billing and deleting the workspace. Each workspace has exactly one owner, the person who created it. The owner's account pays for the workspace. |\n| `admin` | Manage resources, settings, members and invitations, read the audit log, see the workspace's costs and who pays, and delete SSH keys other members added to the workspace. Cannot invite or promote other admins, change or remove another admin, or grant the `billing` role. |\n| `developer` | Create, change and delete resources, connect to them, and manage secrets and their own SSH keys. |\n| `viewer` | Read-only access to the workspace's resources. |\n| `billing` | See the workspace's costs, and top up and settle the owner's wallet from the workspace. No access to resources, logs or members. Only the owner can grant, change or remove this role, because it acts on the owner's account. |\n\n**API keys.** A personal API key is also limited to the `permissions` on that key. The role and\nthe key both have to allow an action. Keys created without a permission list, including keys\ncreated before permissions existed, can read and change resources, connect to them, and manage\nsecrets. They cannot manage billing, members, audit, or delete the workspace unless you grant\nthose permissions when you create the key.\n\n**Workspace UID and slug.** Routes under `/v1/workspaces/{workspace_uid}/...` (notifications,\nsettings, members, invitations and billing) need both the workspace's `uid` in the path and its slug in\n`X-Workspace-Slug`. They must name the same workspace, otherwise the request fails with `403`\n(`workspace not found or access denied`). Listing, creating and deleting workspaces, and the\n`/v1/workspace-invitations/{token}` routes, do not use the header.\n"
     },
     {
       "name": "API Keys",
@@ -9159,7 +9246,7 @@
     {
       "name": "Billing",
       "x-slug": "billing",
-      "description": "Your prepaid wallet, saved cards, current usage and invoices.\n\nBilling belongs to your account, not to a workspace, so these endpoints take no\n`X-Workspace-Slug` header. Resources are billed to the owner of the workspace they run in, so\nyour usage and invoices cover the workspaces you own.\n\nAmounts are kept in US dollars. Fields ending in `_cents` are US cents and fields ending in\n`_micros` are millionths of a dollar (10,000 micros = 1 cent). Customers billed in Nigeria see\nand pay amounts in naira: `display_currency` and `exchange_rate` tell you how to convert, and\nfields ending in `_minor` are in the minor unit of that currency (kobo for NGN).\n\nEvery billing endpoint, including the wallet and saved card endpoints, needs a verified email\naddress and returns `403` with `action: verify_email` otherwise.\n\nIf usage goes unpaid, your account becomes `past_due` and then `suspended` (see\n`billing_status` in [Get your profile](/api/account/get-your-profile)). Suspension powers\noff your VMs, databases, Kubernetes clusters and deployments. Paying what you owe makes the\naccount `active` again, and everything suspension powered off is started again\nautomatically within about a minute.\n"
+      "description": "Your prepaid wallet, saved cards, current usage and invoices.\n\nBilling belongs to your account, not to a workspace, so these endpoints take no\n`X-Workspace-Slug` header. Resources are billed to the owner of the workspace they run in, so\nyour usage and invoices cover the workspaces you own.\n\nThe `/v1/workspaces/{workspace_uid}/billing` endpoints are the exception: they let other\nmembers see what one workspace costs and who pays, and let the `billing` role look after the\nowner's wallet from that workspace. They need `X-Workspace-Slug` and the workspace's `uid`,\nand always act on the workspace owner's account.\n\nAmounts are kept in US dollars. Fields ending in `_cents` are US cents and fields ending in\n`_micros` are millionths of a dollar (10,000 micros = 1 cent). Customers billed in Nigeria see\nand pay amounts in naira: `display_currency` and `exchange_rate` tell you how to convert, and\nfields ending in `_minor` are in the minor unit of that currency (kobo for NGN).\n\nEvery billing endpoint, including the wallet and saved card endpoints, needs a verified email\naddress and returns `403` with `action: verify_email` otherwise.\n\nIf usage goes unpaid, your account becomes `past_due` and then `suspended` (see\n`billing_status` in [Get your profile](/api/account/get-your-profile)). Suspension powers\noff your VMs, databases, Kubernetes clusters and deployments. Paying what you owe makes the\naccount `active` again, and everything suspension powered off is started again\nautomatically within about a minute.\n"
     }
   ],
   "paths": {
@@ -9227,7 +9314,8 @@
                           "billing.read",
                           "billing.manage",
                           "workspace.transfer",
-                          "workspace.delete"
+                          "workspace.delete",
+                          "workspace.leave"
                         ],
                         "member_count": 3
                       }
@@ -9359,7 +9447,8 @@
                           "billing.read",
                           "billing.manage",
                           "workspace.transfer",
-                          "workspace.delete"
+                          "workspace.delete",
+                          "workspace.leave"
                         ],
                         "member_count": 3
                       }
@@ -9858,7 +9947,8 @@
                         "billing.read",
                         "billing.manage",
                         "workspace.transfer",
-                        "workspace.delete"
+                        "workspace.delete",
+                        "workspace.leave"
                       ],
                       "member_count": 3
                     }
@@ -9968,7 +10058,8 @@
                       "billing.read",
                       "billing.manage",
                       "workspace.transfer",
-                      "workspace.delete"
+                      "workspace.delete",
+                      "workspace.leave"
                     ],
                     "member_count": 1
                   }
@@ -10096,7 +10187,8 @@
                       "billing.read",
                       "billing.manage",
                       "workspace.transfer",
-                      "workspace.delete"
+                      "workspace.delete",
+                      "workspace.leave"
                     ],
                     "member_count": 0
                   }
@@ -10719,7 +10811,8 @@
                         "billing.read",
                         "billing.manage",
                         "workspace.transfer",
-                        "workspace.delete"
+                        "workspace.delete",
+                        "workspace.leave"
                       ],
                       "status": "active",
                       "joined_at": "2026-03-04T09:12:45Z",
@@ -10774,7 +10867,7 @@
         "operationId": "updateWorkspaceMemberRole",
         "summary": "Change a member's role",
         "x-slug": "change-a-members-role",
-        "description": "Changes a member's role to `admin`, `developer` or `viewer`. The new permissions apply to the\nmember's next request.\n\nRequires the owner or admin role. Some changes are not allowed:\n\n- The owner's role cannot be changed, and no one can be made owner.\n- Admins cannot give anyone the `admin` role, and cannot change another admin's role.\n",
+        "description": "Changes a member's role to `admin`, `developer` or `viewer`. The new permissions apply to the\nmember's next request.\n\nRequires the owner or admin role. Some changes are not allowed:\n\n- The owner's role cannot be changed, and no one can be made owner.\n- Admins cannot give anyone the `admin` role, and cannot change another admin's role.\n- Only the owner can give someone the `billing` role or change a billing member's role.\n",
         "tags": [
           "Workspaces"
         ],
@@ -10804,7 +10897,8 @@
                     "enum": [
                       "admin",
                       "developer",
-                      "viewer"
+                      "viewer",
+                      "billing"
                     ],
                     "description": "The member's new role.",
                     "example": "viewer"
@@ -10858,7 +10952,7 @@
             }
           },
           "400": {
-            "description": "Validation failed: `role is required` (missing or malformed body) or `role must be admin, developer, or viewer`.",
+            "description": "Validation failed: `role is required` (missing or malformed body) or `role must be admin, developer, viewer, or billing`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10866,7 +10960,7 @@
                 },
                 "example": {
                   "success": false,
-                  "message": "role must be admin, developer, or viewer",
+                  "message": "role must be admin, developer, viewer, or billing",
                   "code": 400
                 }
               }
@@ -10876,7 +10970,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Not allowed: your role cannot manage members, `the workspace owner role cannot be changed`,\n`admins cannot assign the admin role`, or `admins cannot change another admin's role`.\n",
+            "description": "Not allowed: your role cannot manage members, `the workspace owner role cannot be changed`,\n`admins cannot assign the admin role`, `admins cannot change another admin's role`,\n`only the workspace owner can assign the billing role`, or\n`only the workspace owner can change a billing member's role`.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -10918,7 +11012,7 @@
         "operationId": "removeWorkspaceMember",
         "summary": "Remove a member",
         "x-slug": "remove-a-member",
-        "description": "Removes a member from the workspace. They lose access immediately. Resources they created stay\nin the workspace.\n\nRequires the owner or admin role. You cannot remove yourself or the owner, and admins cannot\nremove another admin.\n\nThe response contains the member as they were before removal.\n",
+        "description": "Removes a member from the workspace. They lose access immediately. Resources they created stay\nin the workspace.\n\nRequires the owner or admin role. You cannot remove yourself or the owner, admins cannot\nremove another admin, and only the owner can remove a billing member.\n\nThe response contains the member as they were before removal.\n",
         "tags": [
           "Workspaces"
         ],
@@ -10984,7 +11078,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Not allowed: your role cannot manage members, `you cannot remove yourself from the workspace`,\n`the workspace owner cannot be removed`, or `admins cannot remove another admin`.\n",
+            "description": "Not allowed: your role cannot manage members, `you cannot remove yourself from the workspace`,\n`the workspace owner cannot be removed`, `admins cannot remove another admin`, or\n`only the workspace owner can remove a billing member`.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -11109,7 +11203,7 @@
         "operationId": "createWorkspaceInvitation",
         "summary": "Invite a member",
         "x-slug": "invite-a-member",
-        "description": "Emails an invitation to join the workspace. The email contains a link with a secret token. The\ntoken is never returned by the API. The invitee opens the link, signs in or signs up with the\ninvited email address, and accepts. See\n[Accept an invitation](/api/workspaces/accept-an-invitation).\n\nInvitations expire after 72 hours. Use\n[Resend an invitation](/api/workspaces/resend-an-invitation) to send a fresh link.\n\nRequires the owner or admin role. Admins cannot invite someone as `admin`.\n",
+        "description": "Emails an invitation to join the workspace. The email contains a link with a secret token. The\ntoken is never returned by the API. The invitee opens the link, signs in or signs up with the\ninvited email address, and accepts. See\n[Accept an invitation](/api/workspaces/accept-an-invitation).\n\nInvitations expire after 72 hours. Use\n[Resend an invitation](/api/workspaces/resend-an-invitation) to send a fresh link.\n\nRequires the owner or admin role. Admins cannot invite someone as `admin` or `billing`, and\nonly the owner can resend or revoke a `billing` invitation.\n",
         "tags": [
           "Workspaces"
         ],
@@ -11144,7 +11238,8 @@
                     "enum": [
                       "admin",
                       "developer",
-                      "viewer"
+                      "viewer",
+                      "billing"
                     ],
                     "description": "Role the invitee gets when they accept.",
                     "example": "developer"
@@ -11198,7 +11293,7 @@
             }
           },
           "400": {
-            "description": "Validation failed: `email and role are required`, `a valid email address is required`, or `role must be admin, developer, or viewer`.",
+            "description": "Validation failed: `email and role are required`, `a valid email address is required`, or `role must be admin, developer, viewer, or billing`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11216,7 +11311,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Your role cannot manage members, or you are an admin inviting someone as `admin` (`admins cannot assign the admin role`).",
+            "description": "Your role cannot manage members, or you are an admin inviting someone as `admin` (`admins cannot assign the admin role`) or `billing` (`only the workspace owner can assign the billing role`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -29536,6 +29631,215 @@
           "401",
           "403",
           "404"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_uid}/billing": {
+      "get": {
+        "operationId": "getWorkspaceBilling",
+        "summary": "Get a workspace's billing",
+        "x-slug": "get-a-workspaces-billing",
+        "description": "Returns what this workspace has cost so far in the current billing cycle, broken down by\nresource, and who pays for it. Billing belongs to the workspace owner's account, so the payer\nis always the owner.\n\nCosts that belong to the owner's whole account rather than one workspace (AI inference tokens,\nartifact storage and free allowances) are left out, and `account_wide_costs_excluded` is\n`true`. Workspace totals can therefore add up to less than the owner's invoice. The response\nnever includes the owner's wallet balance or other workspaces' costs.\n\nNeeds `billing.read`: the `owner`, `admin` and `billing` roles have it. An API key also needs\n`billing.read`.\n",
+        "tags": [
+          "Billing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The workspace's costs this cycle and who pays.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorkspaceBilling"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "message": "ok",
+                  "data": {
+                    "summary": {
+                      "currency": "USD",
+                      "display_currency": "USD",
+                      "exchange_rate": 1,
+                      "current_cycle": {
+                        "mode": "calendar_month",
+                        "starts_at": "2026-12-01T00:00:00Z",
+                        "ends_at": "2027-01-01T00:00:00Z"
+                      },
+                      "total_amount_micros": 3120000,
+                      "total_amount_cents": 312,
+                      "breakdown": [
+                        {
+                          "resource_type": "vm",
+                          "metric": "runtime",
+                          "unit": "hour",
+                          "currency": "USD",
+                          "quantity": 168,
+                          "amount_micros": 3120000,
+                          "amount_cents": 312,
+                          "usage_record_count": 168,
+                          "resource_count": 1
+                        }
+                      ],
+                      "free_allowances": [],
+                      "current_resources": [],
+                      "resource_count": 1
+                    },
+                    "payer": {
+                      "name": "Ope",
+                      "email": "ope@example.com",
+                      "billing_status": "active",
+                      "card_type": "visa",
+                      "card_last4": "4081",
+                      "card_exp_month": "12",
+                      "card_exp_year": "2028"
+                    },
+                    "account_wide_costs_excluded": true
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceBillingForbidden"
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_uid}/billing/wallet": {
+      "get": {
+        "operationId": "getWorkspaceOwnerWallet",
+        "summary": "Get the workspace owner's wallet balance",
+        "x-slug": "get-the-workspace-owners-wallet-balance",
+        "description": "Returns the wallet balance of the account that pays for this workspace, the workspace owner's.\nThe balance covers every workspace the owner has. Same response as\n[Get your wallet balance](/api/billing/get-your-wallet-balance).\n\nNeeds `billing.manage`: the `owner` and `billing` roles have it. An API key also needs\n`billing.manage`.\n",
+        "tags": [
+          "Billing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The owner's wallet balance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WalletSummary"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceBillingForbidden"
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace_uid}/billing/cards": {
+      "get": {
+        "operationId": "listWorkspaceOwnerCards",
+        "summary": "List the workspace owner's saved cards",
+        "x-slug": "list-the-workspace-owners-saved-cards",
+        "description": "Lists the cards saved on the account that pays for this workspace, the workspace owner's,\ndefault card first. Same response as [List saved cards](/api/billing/list-saved-cards). Only\nthe owner can add or remove saved cards.\n\nNeeds `billing.manage`: the `owner` and `billing` roles have it. An API key also needs\n`billing.manage`.\n",
+        "tags": [
+          "Billing"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The owner's saved cards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/WalletCard"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WorkspaceBillingForbidden"
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403"
         ]
       }
     }
