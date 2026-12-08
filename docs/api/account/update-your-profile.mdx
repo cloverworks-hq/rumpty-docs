@@ -1,7 +1,7 @@
 ---
 title: "Update your profile"
 sidebar_label: "Update your profile"
-description: "Updates your display name and billing details."
+description: "Updates your username, display name and billing details."
 sidebar_class_name: api-sidebar-item api-sidebar-item--patch
 hide_table_of_contents: true
 custom_edit_url: null
@@ -18,12 +18,17 @@ import {ApiPage, ApiMain, ApiAside, Endpoint, Param, ParamChildren, ResponseBloc
 
 <Endpoint method={"PATCH"} path={"/v1/me"} />
 
-Updates your display name and billing details. Only the fields you send are changed. Send an
-empty string to clear a field.
+Updates your username, display name and billing details. Only the fields you send are
+changed. Send an empty string to clear a field (except `username`, which can't be empty).
 
 Your display name is shown to other members of your workspaces and in audit logs; when it is
 empty, your username is shown. Accounts created with Google start with the name from the
 Google account.
+
+You can sign in with your new username straight away and the old one stops working. The old
+name is held for 30 days before anyone else can take it, and you can change your username
+once every 30 days. Records made before the change, such as who triggered a past deployment
+run, keep the old username. The change is recorded in your audit log.
 
 Your billing country decides the tax applied to your invoices and the currency amounts are
 displayed and charged in. A tax ID marks you as a business customer and is printed on your
@@ -40,6 +45,16 @@ Send your [API key](/api#authentication) as `Authorization: Bearer <token>`.
 <Param name={"display_name"} type={"string"} constraints={"max length 64"}>
 
 The name other members see. Whitespace is trimmed and collapsed; control characters are rejected. Send `""` to clear it.
+
+</Param>
+
+<Param name={"username"} type={"string"} constraints={"min length 3 · max length 32"}>
+
+Your username, also accepted at sign-in. It is trimmed and lower-cased, then must be 3 to 32
+lowercase letters, numbers, hyphens or underscores, starting with a letter or number. Names
+containing `rumpty` or `sanmo`, and some reserved names, are refused. Sending your current
+username back is not a change. You can change it once every 30 days, and a name you give up
+stays held for you for 30 days.
 
 </Param>
 
@@ -294,9 +309,11 @@ When this key stops working (RFC 3339), or null if it never expires. Keys issued
 
 | Status | Meaning |
 |---|---|
-| `400` | Validation failed: `invalid request` (malformed JSON or a field is not a string), `billing_country must be a 2-letter ISO country code`, or `tax_id is too long`. |
+| `400` | Validation failed: `invalid request` (malformed JSON or a field is not a string), `billing_country must be a 2-letter ISO country code`, `tax_id is too long`, or a username rule (`username must be between 3 and 32 characters`, `username can only contain lowercase letters, numbers, hyphens, and underscores, and must start with a letter or number`, `this username is not available`). |
 | `401` | The API key is missing, invalid, expired or revoked. |
 | `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
+| `429` | You changed your username in the last 30 days (`you can change your username again after <date and time> UTC`). Nothing was changed. |
+| `409` | Another account has that username, or gave it up less than 30 days ago (`this username is already taken`). Nothing was changed. |
 
 Errors use the [standard error format](/api#errors).
 

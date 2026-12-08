@@ -50,10 +50,12 @@ about a minute.
 | <MethodBadge method={"GET"} /> [`/v1/deployments/summary`](/api/deployments/get-the-deployment-summary) | Get the deployment summary |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/free-quota`](/api/deployments/get-the-free-app-quota) | Get the free app quota |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/activity`](/api/deployments/list-deployment-activity) | List deployment activity |
+| <MethodBadge method={"GET"} /> [`/v1/deployments/stream`](/api/deployments/stream-deployment-status-changes) | Stream deployment status changes |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/{uid}`](/api/deployments/get-a-deployment) | Get a deployment |
 | <MethodBadge method={"PATCH"} /> [`/v1/deployments/{uid}`](/api/deployments/update-a-deployment) | Update a deployment |
 | <MethodBadge method={"DELETE"} /> [`/v1/deployments/{uid}`](/api/deployments/delete-a-deployment) | Delete a deployment |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/{uid}/activity`](/api/deployments/list-activity-for-a-deployment) | List activity for a deployment |
+| <MethodBadge method={"GET"} /> [`/v1/deployments/{uid}/stream`](/api/deployments/stream-a-deployments-status) | Stream a deployment's status |
 | <MethodBadge method={"POST"} /> [`/v1/deployments/{uid}/deploy`](/api/deployments/deploy-a-deployment) | Deploy a deployment |
 | <MethodBadge method={"POST"} /> [`/v1/deployments/{uid}/apply-env`](/api/deployments/apply-environment-changes) | Apply environment changes |
 | <MethodBadge method={"POST"} /> [`/v1/deployments/{uid}/restart`](/api/deployments/restart-a-deployment) | Restart a deployment |
@@ -69,6 +71,7 @@ about a minute.
 | <MethodBadge method={"GET"} /> [`/v1/deployments/{uid}/runs`](/api/deployments/list-deployment-runs) | List deployment runs |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/{uid}/runs/{run_uid}`](/api/deployments/get-a-deployment-run) | Get a deployment run |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/{uid}/runs/{run_uid}/logs`](/api/deployments/list-deployment-run-logs) | List deployment run logs |
+| <MethodBadge method={"GET"} /> [`/v1/deployments/{uid}/runs/{run_uid}/logs/stream`](/api/deployments/stream-deployment-run-logs) | Stream deployment run logs |
 | <MethodBadge method={"POST"} /> [`/v1/deployments/{uid}/runs/{run_uid}/deploy`](/api/deployments/redeploy-a-run) | Redeploy a run |
 | <MethodBadge method={"DELETE"} /> [`/v1/deployments/{uid}/runs/{run_uid}/artifact`](/api/deployments/delete-a-run-artifact) | Delete a run artifact |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/{uid}/metrics/current`](/api/deployments/get-current-deployment-metrics) | Get current deployment metrics |

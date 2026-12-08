@@ -3582,6 +3582,10 @@
             "description": "Output stream, such as `stdout` or `stderr`.",
             "example": "stdout"
           },
+          "instance": {
+            "type": "string",
+            "description": "Instance (container) that wrote the line. Only set on runtime log lines."
+          },
           "message": {
             "type": "string",
             "description": "The log text."
@@ -7382,6 +7386,21 @@
             "type": "string",
             "description": "Payment provider behind the entry, e.g. `paystack`. Omitted for entries not tied to a payment."
           },
+          "charged_amount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The amount charged at checkout for this credit, in the minor unit of `charged_currency` (kobo for NGN, cents for USD), whatever the payment method. Use it instead of converting `amount_cents` at today's rate. Present only on entries funded by a payment, and left out once that payment is refunded or disputed.",
+            "example": 5000000
+          },
+          "charged_currency": {
+            "type": "string",
+            "enum": [
+              "NGN",
+              "USD"
+            ],
+            "description": "Currency of `charged_amount`. Present only with it.",
+            "example": "NGN"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -9356,7 +9375,7 @@
         "operationId": "updateMe",
         "summary": "Update your profile",
         "x-slug": "update-your-profile",
-        "description": "Updates your display name and billing details. Only the fields you send are changed. Send an\nempty string to clear a field.\n\nYour display name is shown to other members of your workspaces and in audit logs; when it is\nempty, your username is shown. Accounts created with Google start with the name from the\nGoogle account.\n\nYour billing country decides the tax applied to your invoices and the currency amounts are\ndisplayed and charged in. A tax ID marks you as a business customer and is printed on your\ninvoices.\n\nReturns your full profile, the same shape as [Get your profile](/api/account/get-your-profile).\n",
+        "description": "Updates your username, display name and billing details. Only the fields you send are\nchanged. Send an empty string to clear a field (except `username`, which can't be empty).\n\nYour display name is shown to other members of your workspaces and in audit logs; when it is\nempty, your username is shown. Accounts created with Google start with the name from the\nGoogle account.\n\nYou can sign in with your new username straight away and the old one stops working. The old\nname is held for 30 days before anyone else can take it, and you can change your username\nonce every 30 days. Records made before the change, such as who triggered a past deployment\nrun, keep the old username. The change is recorded in your audit log.\n\nYour billing country decides the tax applied to your invoices and the currency amounts are\ndisplayed and charged in. A tax ID marks you as a business customer and is printed on your\ninvoices.\n\nReturns your full profile, the same shape as [Get your profile](/api/account/get-your-profile).\n",
         "tags": [
           "Account"
         ],
@@ -9372,6 +9391,13 @@
                     "maxLength": 64,
                     "description": "The name other members see. Whitespace is trimmed and collapsed; control characters are rejected. Send `\"\"` to clear it.",
                     "example": "Ada Lovelace"
+                  },
+                  "username": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 32,
+                    "description": "Your username, also accepted at sign-in. It is trimmed and lower-cased, then must be 3 to 32\nlowercase letters, numbers, hyphens or underscores, starting with a letter or number. Names\ncontaining `rumpty` or `sanmo`, and some reserved names, are refused. Sending your current\nusername back is not a change. You can change it once every 30 days, and a name you give up\nstays held for you for 30 days.\n",
+                    "example": "ada-lovelace"
                   },
                   "billing_country": {
                     "type": "string",
@@ -9461,7 +9487,7 @@
             }
           },
           "400": {
-            "description": "Validation failed: `invalid request` (malformed JSON or a field is not a string), `billing_country must be a 2-letter ISO country code`, or `tax_id is too long`.",
+            "description": "Validation failed: `invalid request` (malformed JSON or a field is not a string), `billing_country must be a 2-letter ISO country code`, `tax_id is too long`, or a username rule (`username must be between 3 and 32 characters`, `username can only contain lowercase letters, numbers, hyphens, and underscores, and must start with a letter or number`, `this username is not available`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -9480,13 +9506,45 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Another account has that username, or gave it up less than 30 days ago (`this username is already taken`). Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "this username is already taken",
+                  "code": 409
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "You changed your username in the last 30 days (`you can change your username again after <date and time> UTC`). Nothing was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "you can change your username again after 7 January 2027, 14:05 UTC",
+                  "code": 429
+                }
+              }
+            }
           }
         },
         "x-response-order": [
           "200",
           "400",
           "401",
-          "403"
+          "403",
+          "429",
+          "409"
         ]
       }
     },
@@ -9684,6 +9742,43 @@
             }
           },
           {
+            "name": "user_uid",
+            "in": "query",
+            "required": false,
+            "description": "Only return entries made by the member with this user UID (`UserUID` on an entry). Useful with `workspace_slug`; in your own activity it can only narrow to your own entries.",
+            "schema": {
+              "type": "string",
+              "example": "0199c4d1-2a3b-7c4d-8e5f-6a7b8c9d0e1f"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only return entries that succeeded (`success`) or failed (`failure`). The stored values `successful` and `failed` are accepted too. Any other value returns `400`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "success",
+                "failure",
+                "successful",
+                "failed"
+              ],
+              "example": "failure"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Case-insensitive text search over the action, resource name and description. Matches anywhere in those fields; `%` and `_` match literally. At most 200 characters.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "example": "web-server"
+            }
+          },
+          {
             "name": "from",
             "in": "query",
             "required": false,
@@ -9825,6 +9920,21 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid filter: `status must be success or failure`, or `q must be 200 characters or fewer`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "status must be success or failure",
+                  "code": 400
+                }
+              }
+            }
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
@@ -9845,6 +9955,7 @@
         },
         "x-response-order": [
           "200",
+          "400",
           "401",
           "403"
         ]
@@ -13958,6 +14069,50 @@
         ]
       }
     },
+    "/v1/vms/{uid}/metrics/events": {
+      "get": {
+        "operationId": "streamVmMetrics",
+        "summary": "Stream VM metrics",
+        "x-slug": "stream-vm-metrics",
+        "description": "Opens a [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)\nstream (`text/event-stream`) of a VM's latest metrics sample. Each event is `event:<name>`\nfollowed by `data:<JSON>`. Events carry no `id`.\n\nEvents, in order:\n\n- `connected` once. Data: `{\"vm_uid\": \"<uid>\"}` (`VmMetricsStreamPing`), echoing the path.\n- Then every 15 seconds, starting immediately, one of:\n  - `metrics` when there is a sample newer than the last one sent, or when samples stop\n    being available (`available: false`, sent once each time that happens). Data: `VmMetricsCurrent`, the same object as\n    [Get current VM metrics](/api/virtual-machines/get-current-vm-metrics).\n  - `heartbeat` otherwise. Data: `{\"vm_uid\": \"<uid>\"}` (`VmMetricsStreamPing`).\n- `error` if the VM cannot be read, then the stream closes. Data: `{\"message\": \"<reason>\"}`\n  (`VmMetricsStreamError`), for example `vm not found`.\n\nThe stream stays open until the client disconnects or an `error` is sent. The VM is checked\nonly after the stream opens, so a wrong `uid` gets `200` followed by an `error` event, not a\n`404`.\n\nAuthenticate with the `Authorization` header or the console session cookie; in a browser\n`EventSource`, pass the workspace as the `workspace_slug` query parameter. Needs\n`workspace.read`.\n",
+        "tags": [
+          "Virtual Machines"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/VmUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An open event stream. Each `data` line is JSON; the schemas are listed in the description.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Server-sent events."
+                },
+                "example": "event:connected\ndata:{\"vm_uid\":\"019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90\"}\n\nevent:metrics\ndata:{\"vm_uid\":\"019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90\",\"available\":true,\"stale\":false,\"cpu_percent\":12.5,\"memory_percent\":41.2,\"disk_percent\":20.1,\"network_rx_bytes\":184467201,\"network_tx_bytes\":52310944,\"sampled_at\":\"2026-11-18T10:29:45Z\"}\n\nevent:heartbeat\ndata:{\"vm_uid\":\"019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90\"}\n"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403"
+        ]
+      }
+    },
     "/v1/vms/{uid}/firewall-policies": {
       "get": {
         "operationId": "listVmFirewallPolicies",
@@ -16027,6 +16182,94 @@
         ]
       }
     },
+    "/v1/operations/{operation_id}/events": {
+      "get": {
+        "operationId": "streamOperationEvents",
+        "summary": "Stream an operation's progress",
+        "x-slug": "stream-an-operations-progress",
+        "description": "Opens a [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)\nstream (`text/event-stream`) of an operation's progress messages. This is the `events_url`\nof an [operation](/api/operations/get-an-operation). Each event is `event: <name>` followed\nby `data: <JSON>`. Events carry no SSE `id`; use `after` to resume.\n\nEvents:\n\n- `progress` for each progress message, oldest first, starting with the ones already\n  recorded (after `after`, if given). Data: `OperationProgressEvent`. Every value in it is a\n  string, including `percent`.\n- `heartbeat` when nothing new arrived for about 5 seconds. Data:\n  `{\"operation_id\": \"<id>\"}` (`OperationStreamHeartbeat`).\n- `error` if progress can no longer be read, then the stream closes. Data:\n  `{\"message\": \"progress stream unavailable\"}` (`OperationStreamError`).\n\nThe stream closes right after a `progress` event with `percent` of 100 or more, and in any\ncase after 30 minutes. Not every operation is guaranteed to send a 100% event, in particular\nwhen it fails, so check `status` with [Get an operation](/api/operations/get-an-operation)\nto know the outcome. Progress messages are kept for a limited time (6 hours after the last\nmessage by default, at most about 500 per operation); after that the stream only sends\nheartbeats. A malformed `after` value makes the stream send `error` and close; a well-formed\n`id` that doesn't exist is accepted and the stream resumes after it.\n\nAuthenticate with the `Authorization` header or the console session cookie; in a browser\n`EventSource`, pass the workspace as the `workspace_slug` query parameter. Needs\n`workspace.read`.\n",
+        "tags": [
+          "Operations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "name": "operation_id",
+            "in": "path",
+            "required": true,
+            "description": "The operation's `uid`.",
+            "schema": {
+              "type": "string",
+              "example": "019a8f2c-7d43-7c11-8a2b-5f6e7d8c9b01"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Only send progress messages after this one. Pass the `id` of the last `progress` event you received to resume. Defaults to `0` (from the start).",
+            "schema": {
+              "type": "string",
+              "example": "1763461441482-0"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An open event stream. Each `data` line is JSON; the schemas are listed in the description.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Server-sent events."
+                },
+                "example": "event: progress\ndata: {\"id\":\"1763461441482-0\",\"resource_type\":\"database\",\"resource_name\":\"orders-db\",\"phase\":\"queued\",\"percent\":\"5\",\"message\":\"Database request queued.\",\"observed_at\":\"2026-11-18T10:24:01.482913Z\",\"timestamp\":\"2026-11-18T10:24:01.482913Z\"}\n\nevent: heartbeat\ndata: {\"operation_id\":\"019a8f2c-7d43-7c11-8a2b-5f6e7d8c9b01\"}\n\nevent: progress\ndata: {\"id\":\"1763461513020-0\",\"resource_type\":\"database\",\"resource_name\":\"orders-db\",\"phase\":\"ready\",\"percent\":\"100\",\"message\":\"Database endpoint is ready.\",\"observed_at\":\"2026-11-18T10:25:13.020114Z\",\"timestamp\":\"2026-11-18T10:25:13.020114Z\"}\n"
+              }
+            }
+          },
+          "400": {
+            "description": "The operation ID is blank (`operation uid is required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "You have no operation with this ID in the workspace (`operation not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "operation not found",
+                  "code": 404
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "200",
+          "400",
+          "401",
+          "403",
+          "404"
+        ]
+      }
+    },
     "/v1/kubernetes/clusters": {
       "get": {
         "operationId": "listKubernetesClusters",
@@ -17425,6 +17668,47 @@
         ]
       }
     },
+    "/v1/deployments/stream": {
+      "get": {
+        "operationId": "streamWorkspaceDeploymentStatus",
+        "summary": "Stream deployment status changes",
+        "x-slug": "stream-deployment-status-changes",
+        "description": "Opens a [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)\nstream (`text/event-stream`) of status changes for every deployment in the workspace. Each\nevent line is `event: <name>` followed by `data: <JSON>`. Events carry no `id`, so\nreconnecting does not replay missed changes: reload with\n[List deployments](/api/deployments/list-deployments) after reconnecting.\n\nEvents, in order:\n\n- `ready` once, as soon as the stream is open. Data: `{\"message\": \"stream ready\"}`\n  (`DeploymentStreamReady`). No current state is\n  sent first.\n- `status` each time a deployment or one of its runs changes. Data:\n  `DeploymentStatusEvent`, the full deployment,\n  the run that changed and all of its runs.\n- `heartbeat` every 15 seconds. Data: `{\"ts\": \"<RFC 3339 time>\"}`\n  (`DeploymentStreamHeartbeat`).\n\nThe stream stays open until the client disconnects. If the server loses its connection to\nthe update feed, it closes the stream; reconnect. A slow client may miss events. Errors\nbefore the stream starts are returned as JSON.\n\nAuthenticate with the `Authorization` header or the console session cookie. A browser\n`EventSource` cannot set headers, so pass the workspace as the `workspace_slug` query\nparameter there. Needs `workspace.read`.\n",
+        "tags": [
+          "Deployments"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An open event stream. Each `data` line is JSON; the schemas are listed in the description.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Server-sent events."
+                },
+                "example": "event: ready\ndata: {\"message\":\"stream ready\"}\n\nevent: status\ndata: {\"deployment\":{\"uid\":\"019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f\",\"name\":\"acme-api\",\"status\":\"building\"},\"run\":{\"uid\":\"019a9a12-5c6d-7e8f-9a01-2b3c4d5e6f70\",\"status\":\"building\"},\"runs\":[{\"uid\":\"019a9a12-5c6d-7e8f-9a01-2b3c4d5e6f70\",\"status\":\"building\"}]}\n\nevent: heartbeat\ndata: {\"ts\":\"2026-11-18T10:24:15.000000123Z\"}\n"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403"
+        ]
+      }
+    },
     "/v1/deployments/{uid}": {
       "get": {
         "operationId": "getDeployment",
@@ -17942,6 +18226,82 @@
           "401",
           "403",
           "404"
+        ]
+      }
+    },
+    "/v1/deployments/{uid}/stream": {
+      "get": {
+        "operationId": "streamDeploymentStatus",
+        "summary": "Stream a deployment's status",
+        "x-slug": "stream-a-deployments-status",
+        "description": "Opens a [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)\nstream (`text/event-stream`) of one deployment's status. Each event is `event: <name>`\nfollowed by `data: <JSON>`. Events carry no `id`.\n\nEvents, in order:\n\n- `status` once with the current state, then again each time the deployment or one of its\n  runs changes. Data: `DeploymentStatusEvent`. In\n  the first event `run` is the newest run.\n- `ready` once, after the first `status`. Data: `{\"message\": \"stream ready\"}`.\n- `heartbeat` every 15 seconds. Data: `{\"ts\": \"<RFC 3339 time>\"}`.\n\nThe stream stays open until the client disconnects, including after a run finishes. If the\nserver loses its connection to the update feed, it closes the stream; reconnect. A slow\nclient may miss events. Errors before the stream starts are returned as JSON.\n\nAuthenticate with the `Authorization` header or the console session cookie; in a browser\n`EventSource`, pass the workspace as the `workspace_slug` query parameter. Needs\n`workspace.read`.\n",
+        "tags": [
+          "Deployments"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/DeploymentUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An open event stream. Each `data` line is JSON; the schemas are listed in the description.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Server-sent events."
+                },
+                "example": "event: status\ndata: {\"deployment\":{\"uid\":\"019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f\",\"name\":\"acme-api\",\"status\":\"active\"},\"run\":{\"uid\":\"019a9a12-5c6d-7e8f-9a01-2b3c4d5e6f70\",\"status\":\"ready\"},\"runs\":[{\"uid\":\"019a9a12-5c6d-7e8f-9a01-2b3c4d5e6f70\",\"status\":\"ready\"}]}\n\nevent: ready\ndata: {\"message\":\"stream ready\"}\n\nevent: heartbeat\ndata: {\"ts\":\"2026-11-18T10:24:15.000000123Z\"}\n"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The deployment does not exist in this workspace (`deployment not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "deployment not found",
+                  "code": 404
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The current state could not be loaded (`unable to stream deployment status`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "unable to stream deployment status",
+                  "code": 500
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403",
+          "404",
+          "500"
         ]
       }
     },
@@ -19529,6 +19889,85 @@
           "401",
           "403",
           "404"
+        ]
+      }
+    },
+    "/v1/deployments/{uid}/runs/{run_uid}/logs/stream": {
+      "get": {
+        "operationId": "streamDeploymentRunLogs",
+        "summary": "Stream deployment run logs",
+        "x-slug": "stream-deployment-run-logs",
+        "description": "Opens a [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)\nstream (`text/event-stream`) of a run's build and rollout logs. Each event is\n`event: <name>` followed by `data: <JSON>`. Events carry no `id`.\n\nEvents, in order:\n\n- `log` for every stored line of the run, oldest first (the same lines as\n  [List deployment run logs](/api/deployments/list-deployment-run-logs), not capped).\n- `ready` once, when the stored lines have been sent. Data: `{\"message\": \"stream ready\"}`.\n- `log` for each new line. Data: `DeploymentRunLog`. Live lines are sent as they arrive\n  and can be out of order.\n- `heartbeat` every 15 seconds. Data: `{\"ts\": \"<RFC 3339 time>\"}`.\n\nA line written while the stream opens can be sent twice or, rarely, missed: de-duplicate by\n`uid`. [List deployment run logs](/api/deployments/list-deployment-run-logs) returns the\nstored lines, but storing is best-effort, so a line seen live can occasionally be missing\nthere. A slow client may miss live lines.\n\nThere is no end-of-run event. The stream stays open until the client disconnects, so watch\nthe run with [Stream a deployment's status](/api/deployments/stream-a-deployments-status)\nor [Get a deployment run](/api/deployments/get-a-deployment-run) and close it yourself. If\nthe server loses its connection to the log feed, it closes the stream; reconnect. Errors\nbefore the stream starts are returned as JSON.\n\nAuthenticate with the `Authorization` header or the console session cookie; in a browser\n`EventSource`, pass the workspace as the `workspace_slug` query parameter. Needs\n`workspace.read`.\n",
+        "tags": [
+          "Deployments"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/DeploymentUid"
+          },
+          {
+            "$ref": "#/components/parameters/DeploymentRunUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An open event stream. Each `data` line is JSON; the schemas are listed in the description.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Server-sent events."
+                },
+                "example": "event: log\ndata: {\"uid\":\"019a9a12-6a00-7b1c-8d2e-3f4a5b6c7d8e\",\"run_uid\":\"019a9a12-5c6d-7e8f-9a01-2b3c4d5e6f70\",\"operation_id\":\"019a9a12-5c6e-7a1b-8c2d-3e4f5a6b7c8d\",\"deployment_uid\":\"019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f\",\"step\":\"build\",\"stream\":\"stdout\",\"message\":\"npm run build\",\"occurred_at\":\"2026-11-18T10:24:31.482913Z\"}\n\nevent: ready\ndata: {\"message\":\"stream ready\"}\n\nevent: heartbeat\ndata: {\"ts\":\"2026-11-18T10:24:46.120004Z\"}\n"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The deployment or run does not exist (`deployment not found`, `deployment run not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "deployment run not found",
+                  "code": 404
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The stored lines could not be loaded (`unable to stream deployment run logs`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "unable to stream deployment run logs",
+                  "code": 500
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403",
+          "404",
+          "500"
         ]
       }
     },
