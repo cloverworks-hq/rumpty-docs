@@ -25,6 +25,7 @@ Requires the owner or admin role. Some changes are not allowed:
 
 - The owner's role cannot be changed, and no one can be made owner.
 - Admins cannot give anyone the `admin` role, and cannot change another admin's role.
+- Only the owner can give someone the `billing` role or change a billing member's role.
 
 ## Authentication
 
@@ -54,7 +55,7 @@ Slug of the workspace the request acts on. You can also pass it as the `workspac
 
 ## Request body
 
-<Param name={"role"} type={"string"} required enumValues={["admin","developer","viewer"]}>
+<Param name={"role"} type={"string"} required enumValues={["admin","developer","viewer","billing"]}>
 
 The member's new role.
 
@@ -120,13 +121,13 @@ API-relative path of the member's profile picture. Omitted when they have none.
 
 </Param>
 
-<Param name={"role"} type={"string"} required enumValues={["owner","admin","developer","viewer"]}>
+<Param name={"role"} type={"string"} required enumValues={["owner","admin","developer","viewer","billing"]}>
 
 The member's role.
 
 </Param>
 
-<Param name={"permissions"} type={"array of strings"} required enumValues={["workspace.read","workspace.manage","resource.write","runtime.connect","secrets.read","secrets.manage","members.manage","audit.read","billing.read","billing.manage","workspace.transfer","workspace.delete"]}>
+<Param name={"permissions"} type={"array of strings"} required enumValues={["workspace.read","workspace.manage","resource.write","runtime.connect","secrets.read","secrets.manage","members.manage","audit.read","billing.read","billing.manage","workspace.transfer","workspace.delete","workspace.leave"]}>
 
 The permissions the role grants.
 
@@ -186,9 +187,9 @@ The user's display name. Omitted when they haven't set one.
 
 | Status | Meaning |
 |---|---|
-| `400` | Validation failed: `role is required` (missing or malformed body) or `role must be admin, developer, or viewer`. |
+| `400` | Validation failed: `role is required` (missing or malformed body) or `role must be admin, developer, viewer, or billing`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
-| `403` | Not allowed: your role cannot manage members, `the workspace owner role cannot be changed`, `admins cannot assign the admin role`, or `admins cannot change another admin's role`. |
+| `403` | Not allowed: your role cannot manage members, `the workspace owner role cannot be changed`, `admins cannot assign the admin role`, `admins cannot change another admin's role`, `only the workspace owner can assign the billing role`, or `only the workspace owner can change a billing member's role`. |
 | `404` | No member with this `uid` in the workspace (`workspace member not found`). |
 
 Errors use the [standard error format](/api#errors).
@@ -284,7 +285,7 @@ result = response.json()
 ```json
 {
   "success": false,
-  "message": "role must be admin, developer, or viewer",
+  "message": "role must be admin, developer, viewer, or billing",
   "code": 400
 }
 ```

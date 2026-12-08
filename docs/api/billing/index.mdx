@@ -15,6 +15,11 @@ Billing belongs to your account, not to a workspace, so these endpoints take no
 `X-Workspace-Slug` header. Resources are billed to the owner of the workspace they run in, so
 your usage and invoices cover the workspaces you own.
 
+The `/v1/workspaces/{workspace_uid}/billing` endpoints are the exception: they let other
+members see what one workspace costs and who pays, and let the `billing` role look after the
+owner's wallet from that workspace. They need `X-Workspace-Slug` and the workspace's `uid`,
+and always act on the workspace owner's account.
+
 Amounts are kept in US dollars. Fields ending in `_cents` are US cents and fields ending in
 `_micros` are millionths of a dollar (10,000 micros = 1 cent). Customers billed in Nigeria see
 and pay amounts in naira: `display_currency` and `exchange_rate` tell you how to convert, and
@@ -42,3 +47,6 @@ automatically within about a minute.
 | <MethodBadge method={"GET"} /> [`/v1/invoices`](/api/billing/list-invoices) | List invoices |
 | <MethodBadge method={"GET"} /> [`/v1/invoices/{uid}`](/api/billing/get-an-invoice) | Get an invoice |
 | <MethodBadge method={"GET"} /> [`/v1/invoices/{uid}/pdf`](/api/billing/download-an-invoice-pdf) | Download an invoice PDF |
+| <MethodBadge method={"GET"} /> [`/v1/workspaces/{workspace_uid}/billing`](/api/billing/get-a-workspaces-billing) | Get a workspace's billing |
+| <MethodBadge method={"GET"} /> [`/v1/workspaces/{workspace_uid}/billing/wallet`](/api/billing/get-the-workspace-owners-wallet-balance) | Get the workspace owner's wallet balance |
+| <MethodBadge method={"GET"} /> [`/v1/workspaces/{workspace_uid}/billing/cards`](/api/billing/list-the-workspace-owners-saved-cards) | List the workspace owner's saved cards |

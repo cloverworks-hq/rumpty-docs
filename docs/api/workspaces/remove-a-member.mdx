@@ -21,8 +21,8 @@ import {ApiPage, ApiMain, ApiAside, Endpoint, Param, ParamChildren, ResponseBloc
 Removes a member from the workspace. They lose access immediately. Resources they created stay
 in the workspace.
 
-Requires the owner or admin role. You cannot remove yourself or the owner, and admins cannot
-remove another admin.
+Requires the owner or admin role. You cannot remove yourself or the owner, admins cannot
+remove another admin, and only the owner can remove a billing member.
 
 The response contains the member as they were before removal.
 
@@ -112,13 +112,13 @@ API-relative path of the member's profile picture. Omitted when they have none.
 
 </Param>
 
-<Param name={"role"} type={"string"} required enumValues={["owner","admin","developer","viewer"]}>
+<Param name={"role"} type={"string"} required enumValues={["owner","admin","developer","viewer","billing"]}>
 
 The member's role.
 
 </Param>
 
-<Param name={"permissions"} type={"array of strings"} required enumValues={["workspace.read","workspace.manage","resource.write","runtime.connect","secrets.read","secrets.manage","members.manage","audit.read","billing.read","billing.manage","workspace.transfer","workspace.delete"]}>
+<Param name={"permissions"} type={"array of strings"} required enumValues={["workspace.read","workspace.manage","resource.write","runtime.connect","secrets.read","secrets.manage","members.manage","audit.read","billing.read","billing.manage","workspace.transfer","workspace.delete","workspace.leave"]}>
 
 The permissions the role grants.
 
@@ -180,7 +180,7 @@ The user's display name. Omitted when they haven't set one.
 |---|---|
 | `400` | The request was malformed or failed validation. |
 | `401` | The API key is missing, invalid, expired or revoked. |
-| `403` | Not allowed: your role cannot manage members, `you cannot remove yourself from the workspace`, `the workspace owner cannot be removed`, or `admins cannot remove another admin`. |
+| `403` | Not allowed: your role cannot manage members, `you cannot remove yourself from the workspace`, `the workspace owner cannot be removed`, `admins cannot remove another admin`, or `only the workspace owner can remove a billing member`. |
 | `404` | No member with this `uid` in the workspace (`workspace member not found`). |
 
 Errors use the [standard error format](/api#errors).
