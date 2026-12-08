@@ -124,6 +124,18 @@ Storage used by the snapshot, in bytes. `0` until reported.
 
 </Param>
 
+<Param name={"automatic"} type={"boolean"}>
+
+`true` for the free daily snapshot RumptyCloud takes of every paid database. Automatic snapshots are not billed and are deleted 7 days after they are taken. Snapshots you take are `false`, are billed, and are kept until you delete them.
+
+</Param>
+
+<Param name={"expires_at"} type={"string (date-time)"}>
+
+When an automatic snapshot will be deleted. Omitted for snapshots you take.
+
+</Param>
+
 <Param name={"created_at"} type={"string (date-time)"} required>
 
 When the snapshot was requested.

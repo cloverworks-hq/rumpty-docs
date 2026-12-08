@@ -481,7 +481,13 @@ Requests per second per replica before scaling out.
 
 <Param name={"current_replicas"} type={"integer"}>
 
-Replicas running now. Each is billed at the plan rate.
+Replicas the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
+
+</Param>
+
+<Param name={"running_replicas"} type={"integer"}>
+
+Replicas serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
 
 </Param>
 
