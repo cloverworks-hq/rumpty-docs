@@ -67,6 +67,24 @@ Only return entries about the resource with this UID.
 
 </Param>
 
+<Param name={"user_uid"} type={"string"}>
+
+Only return entries made by the member with this user UID (`UserUID` on an entry). Useful with `workspace_slug`; in your own activity it can only narrow to your own entries.
+
+</Param>
+
+<Param name={"status"} type={"string"} enumValues={["success","failure","successful","failed"]}>
+
+Only return entries that succeeded (`success`) or failed (`failure`). The stored values `successful` and `failed` are accepted too. Any other value returns `400`.
+
+</Param>
+
+<Param name={"q"} type={"string"} constraints={"max length 200"}>
+
+Case-insensitive text search over the action, resource name and description. Matches anywhere in those fields; `%` and `_` match literally. At most 200 characters.
+
+</Param>
+
 <Param name={"from"} type={"string (date-time)"}>
 
 Only return entries created at or after this time (RFC 3339). An invalid value is ignored.
@@ -261,6 +279,7 @@ The page size that was used. Values below 1 or above `200` (or non-numbers) are 
 
 | Status | Meaning |
 |---|---|
+| `400` | Invalid filter: `status must be success or failure`, or `q must be 200 characters or fewer`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
 | `403` | The workspace in `workspace_slug` does not exist or you are not a member (`workspace not found or access denied`), or your role cannot read its audit log (`you do not have permission to view this workspace's audit log`). |
 
@@ -353,12 +372,13 @@ result = response.json()
 
 </TabItem>
 
-<TabItem value={"401"} label={"Response 401"}>
+<TabItem value={"400"} label={"Response 400"}>
 
 ```json
 {
   "success": false,
-  "message": "unauthorized"
+  "message": "status must be success or failure",
+  "code": 400
 }
 ```
 

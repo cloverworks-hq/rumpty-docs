@@ -15,7 +15,8 @@
         },
         "items": [
           "api/operations/list-operations",
-          "api/operations/get-an-operation"
+          "api/operations/get-an-operation",
+          "api/operations/stream-an-operations-progress"
         ]
       }
     ]
@@ -148,6 +149,7 @@
           "api/virtual-machines/resize-a-vm",
           "api/virtual-machines/get-current-vm-metrics",
           "api/virtual-machines/get-vm-metric-history",
+          "api/virtual-machines/stream-vm-metrics",
           "api/virtual-machines/list-a-vms-firewall-policies",
           "api/virtual-machines/list-custom-domains",
           "api/virtual-machines/add-a-custom-domain",
@@ -205,10 +207,12 @@
           "api/deployments/get-the-deployment-summary",
           "api/deployments/get-the-free-app-quota",
           "api/deployments/list-deployment-activity",
+          "api/deployments/stream-deployment-status-changes",
           "api/deployments/get-a-deployment",
           "api/deployments/update-a-deployment",
           "api/deployments/delete-a-deployment",
           "api/deployments/list-activity-for-a-deployment",
+          "api/deployments/stream-a-deployments-status",
           "api/deployments/deploy-a-deployment",
           "api/deployments/apply-environment-changes",
           "api/deployments/restart-a-deployment",
@@ -224,6 +228,7 @@
           "api/deployments/list-deployment-runs",
           "api/deployments/get-a-deployment-run",
           "api/deployments/list-deployment-run-logs",
+          "api/deployments/stream-deployment-run-logs",
           "api/deployments/redeploy-a-run",
           "api/deployments/delete-a-run-artifact",
           "api/deployments/get-current-deployment-metrics",

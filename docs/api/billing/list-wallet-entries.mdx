@@ -102,6 +102,18 @@ Payment provider behind the entry, e.g. `paystack`. Omitted for entries not tied
 
 </Param>
 
+<Param name={"charged_amount"} type={"integer"}>
+
+The amount charged at checkout for this credit, in the minor unit of `charged_currency` (kobo for NGN, cents for USD), whatever the payment method. Use it instead of converting `amount_cents` at today's rate. Present only on entries funded by a payment, and left out once that payment is refunded or disputed.
+
+</Param>
+
+<Param name={"charged_currency"} type={"string"} enumValues={["NGN","USD"]}>
+
+Currency of `charged_amount`. Present only with it.
+
+</Param>
+
 <Param name={"created_at"} type={"string (date-time)"} required>
 
 When the entry was recorded.
