@@ -161,6 +161,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'billing/introduction',
         'billing/saved-cards',
+        'billing/uptime-and-credits',
         'audit-logs/introduction',
         {
           type: 'category',
