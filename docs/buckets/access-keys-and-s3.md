@@ -103,6 +103,36 @@ aws s3api abort-multipart-upload --bucket <bucket-name> \
   --endpoint-url https://s3.rumptycloud.com
 ```
 
+## Encrypt with your own key (SSE-C)
+
+With SSE-C, you send your own 256-bit AES key with each request. The object is encrypted with your key before it's stored, and the key is discarded. Only you can read the object back, by sending the same key again.
+
+- **HTTPS only.** Requests that send a key over plain `http://` are rejected.
+- **Keep your key safe.** We don't store it, so if you lose it, the objects encrypted with it can't be recovered.
+- **The dashboard can't open these objects.** They show in the **Assets** tab, but previews, downloads, and copied URLs don't work without your key.
+- **Every read needs the key**, including `HeadObject` and copying the object. Presigned URLs need the key sent as headers too, so they don't work as plain links.
+
+Create a key and upload with the AWS CLI:
+
+```bash
+openssl rand -out sse.key 32
+
+aws s3 cp ./backup.tar.gz s3://<bucket-name>/backups/ \
+  --sse-c AES256 --sse-c-key fileb://sse.key \
+  --endpoint-url https://s3.rumptycloud.com
+
+aws s3 cp s3://<bucket-name>/backups/backup.tar.gz ./ \
+  --sse-c AES256 --sse-c-key fileb://sse.key \
+  --endpoint-url https://s3.rumptycloud.com
+```
+
+In rclone, add these lines to your remote (base64-encode the key with `base64 < sse.key`):
+
+```ini
+sse_customer_algorithm = AES256
+sse_customer_key_base64 = <base64-key>
+```
+
 ## Browser uploads (CORS)
 
 Your web app can let visitors upload files straight to your bucket, without the file passing through your server. Your server signs a short-lived upload URL with its access key, and the visitor's browser sends the file to that URL.
