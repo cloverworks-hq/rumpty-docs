@@ -111,6 +111,7 @@ With SSE-C, you send your own 256-bit AES key with each request. The object is e
 - **Keep your key safe.** We don't store it, so if you lose it, the objects encrypted with it can't be recovered.
 - **The dashboard can't open these objects.** They show in the **Assets** tab, but previews, downloads, and copied URLs don't work without your key.
 - **Every read needs the key**, including `HeadObject`. Presigned URLs need the key sent as headers too, so they don't work as plain links.
+- **Objects can't be copied server-side.** `CopyObject` returns `NotImplemented` for SSE-C objects; download and re-upload instead.
 
 Create a key and upload with the AWS CLI:
 
