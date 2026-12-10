@@ -6,7 +6,7 @@ sidebar_label: Access keys & S3 tools
 
 # Access Keys & S3 Compatibility
 
-Buckets speak the S3 API, so the AWS CLI, AWS SDKs (including Boto3), and S3 tools such as rclone, s3cmd, and MinIO `mc` work with them. This page covers what each access key permission allows, which operations are supported, and how large uploads behave.
+Buckets speak the S3 API, so the AWS CLI, AWS SDKs (including Boto3), and S3 tools such as rclone, s3cmd, and MinIO `mc` work with them. This page covers what each access key permission allows, which operations are supported, how large uploads behave, and how to encrypt objects with your own key.
 
 To create a key, see [Access keys and SDK access](uploading.md#access-keys-and-sdk-access).
 
@@ -105,12 +105,12 @@ aws s3api abort-multipart-upload --bucket <bucket-name> \
 
 ## Encrypt with your own key (SSE-C)
 
-With SSE-C, you send your own 256-bit AES key with each request. The object is encrypted with your key before it's stored, and the key is discarded. Only you can read the object back, by sending the same key again.
+With SSE-C, you send your own 256-bit AES key with each request. The object is encrypted with your key before it's stored, and we don't keep the key. Only you can read the object back, by sending the same key again.
 
-- **HTTPS only.** Requests that send a key over plain `http://` are rejected.
+- **Always use `https://`.** A request over plain `http://` is rejected, but the key has already crossed the network unencrypted, so stop using that key.
 - **Keep your key safe.** We don't store it, so if you lose it, the objects encrypted with it can't be recovered.
 - **The dashboard can't open these objects.** They show in the **Assets** tab, but previews, downloads, and copied URLs don't work without your key.
-- **Every read needs the key**, including `HeadObject` and copying the object. Presigned URLs need the key sent as headers too, so they don't work as plain links.
+- **Every read needs the key**, including `HeadObject`. Presigned URLs need the key sent as headers too, so they don't work as plain links.
 
 Create a key and upload with the AWS CLI:
 
