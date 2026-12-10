@@ -107,7 +107,7 @@ aws s3api abort-multipart-upload --bucket <bucket-name> \
 
 With SSE-C, you send your own 256-bit AES key with each request. The object is encrypted with your key before it's stored, and we don't keep the key. Only you can read the object back, by sending the same key again.
 
-- **Always use `https://`.** A request over plain `http://` is rejected, but the key has already crossed the network unencrypted, so stop using that key.
+- **Always use `https://`.** A request over plain `http://` isn't accepted, but the key has already crossed the network unencrypted, so stop using that key.
 - **Keep your key safe.** We don't store it, so if you lose it, the objects encrypted with it can't be recovered.
 - **The dashboard can't open these objects.** They show in the **Assets** tab, but previews, downloads, and copied URLs don't work without your key.
 - **Every read needs the key**, including `HeadObject`. Presigned URLs need the key sent as headers too, so they don't work as plain links.
