@@ -37,6 +37,8 @@
         "items": [
           "api/account/get-your-profile",
           "api/account/update-your-profile",
+          "api/account/get-your-email-alert-preferences",
+          "api/account/update-your-email-alert-preferences",
           "api/account/get-acceptable-use-policy-status",
           "api/account/accept-the-acceptable-use-policy",
           "api/account/list-audit-logs"
@@ -111,10 +113,12 @@
           "api/billing/list-saved-cards",
           "api/billing/remove-a-saved-card",
           "api/billing/get-billing-summary",
+          "api/billing/get-daily-usage",
           "api/billing/list-invoices",
           "api/billing/get-an-invoice",
           "api/billing/download-an-invoice-pdf",
           "api/billing/get-a-workspaces-billing",
+          "api/billing/get-a-workspaces-daily-usage",
           "api/billing/get-the-workspace-owners-wallet-balance",
           "api/billing/list-the-workspace-owners-saved-cards"
         ]
@@ -343,6 +347,7 @@
           "api/buckets/list-buckets",
           "api/buckets/create-a-bucket",
           "api/buckets/get-workspace-bucket-usage",
+          "api/buckets/update-bucket-settings",
           "api/buckets/delete-a-bucket",
           "api/buckets/set-bucket-allowed-origins",
           "api/buckets/list-bucket-objects",

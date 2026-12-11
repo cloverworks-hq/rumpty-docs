@@ -1,7 +1,7 @@
 ---
 title: "Account"
 sidebar_label: Overview
-description: "Your own account: your profile and billing details, the acceptable use policy you must accept before creating resources, and your activity log."
+description: "Your own account: your profile and billing details, which emails you get, the acceptable use policy you must accept before creating resources, and your activity log."
 custom_edit_url: null
 ---
 
@@ -9,8 +9,8 @@ custom_edit_url: null
 
 import {MethodBadge} from '@site/src/components/ApiReference';
 
-Your own account: your profile and billing details, the acceptable use policy you must accept
-before creating resources, and your activity log.
+Your own account: your profile and billing details, which emails you get, the acceptable use
+policy you must accept before creating resources, and your activity log.
 
 These endpoints belong to you, not to a workspace, so they do not take an `X-Workspace-Slug`
 header.
@@ -21,6 +21,8 @@ header.
 |---|---|
 | <MethodBadge method={"GET"} /> [`/v1/me`](/api/account/get-your-profile) | Get your profile |
 | <MethodBadge method={"PATCH"} /> [`/v1/me`](/api/account/update-your-profile) | Update your profile |
+| <MethodBadge method={"GET"} /> [`/v1/me/alert-preferences`](/api/account/get-your-email-alert-preferences) | Get your email alert preferences |
+| <MethodBadge method={"PATCH"} /> [`/v1/me/alert-preferences`](/api/account/update-your-email-alert-preferences) | Update your email alert preferences |
 | <MethodBadge method={"GET"} /> [`/v1/policies/acceptable-use`](/api/account/get-acceptable-use-policy-status) | Get acceptable use policy status |
 | <MethodBadge method={"POST"} /> [`/v1/policies/acceptable-use/accept`](/api/account/accept-the-acceptable-use-policy) | Accept the acceptable use policy |
 | <MethodBadge method={"GET"} /> [`/v1/audit-logs`](/api/account/list-audit-logs) | List audit logs |
