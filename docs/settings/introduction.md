@@ -11,7 +11,7 @@ Settings live in two places: account-level settings on your profile, and per-wor
 
 ## Profile
 
-Open **Manage Profile → My profile** in the top-right navbar. The profile page has four tabs:
+Open **Manage Profile → My profile** in the top-right navbar. The profile page has five tabs:
 
 | Tab | What it covers |
 |-----|----------------|
@@ -19,6 +19,7 @@ Open **Manage Profile → My profile** in the top-right navbar. The profile page
 | [Workspaces](./workspaces) | View and delete your workspaces |
 | [SSH keys](./ssh-keys) | Add and manage SSH keys injected into new VMs |
 | [Personal API keys](./api-keys) | Create tokens for CLI tools and automation, and disconnect AI assistants |
+| Email alerts | Turn optional emails on or off, such as sign-in, app, and low balance alerts |
 
 ## Workspace settings
 

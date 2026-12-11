@@ -6,7 +6,7 @@ sidebar_label: Access keys & S3 tools
 
 # Access Keys & S3 Compatibility
 
-Buckets speak the S3 API, so the AWS CLI, AWS SDKs (including Boto3), and S3 tools such as rclone, s3cmd, and MinIO `mc` work with them. This page covers what each access key permission allows, which operations are supported, how large uploads behave, and how to encrypt objects with your own key.
+Buckets speak the S3 API, so the AWS CLI, AWS SDKs (including Boto3), and S3 tools such as rclone, s3cmd, and MinIO `mc` work with them. This page covers what each access key permission allows, which operations are supported, how large uploads behave, how to encrypt objects with your own key, and how versioning and object lock work.
 
 To create a key, see [Access keys and SDK access](uploading.md#access-keys-and-sdk-access).
 
@@ -27,10 +27,10 @@ When you create a key you choose any combination of four permissions. All four a
 
 | Permission | What it allows |
 |------------|----------------|
-| **list** | List objects (`ListObjects`, `ListObjectsV2`), check the bucket exists (`HeadBucket`), read the bucket's region and versioning status, and list in-progress multipart uploads. |
-| **read** | Download objects (`GetObject`, including range requests), read object metadata (`HeadObject`), read object ACLs and tags. |
+| **list** | List objects (`ListObjects`, `ListObjectsV2`) and object versions (`ListObjectVersions`), check the bucket exists (`HeadBucket`), read the bucket's region, versioning status and object lock settings, and list in-progress multipart uploads. |
+| **read** | Download objects (`GetObject`, including range requests), read object metadata (`HeadObject`), read object ACLs and tags. In a versioned bucket, also read a specific version (`versionId`) and an object's retention and legal hold. |
 | **write** | Upload objects (`PutObject`), copy objects within the bucket, set object ACLs and tags, and run [multipart uploads](#multipart-uploads) from start to finish, including aborting them. |
-| **delete** | Delete objects, one at a time (`DeleteObject`) or in batches of up to 1,000 (`DeleteObjects`). |
+| **delete** | Delete objects, one at a time (`DeleteObject`) or in batches of up to 1,000 (`DeleteObjects`). In a versioned bucket a delete hides the object behind a delete marker and keeps its old versions (see [Versioning and object lock](#versioning-and-object-lock)). |
 
 Common combinations:
 
@@ -48,9 +48,11 @@ Signed (presigned) URLs carry the permissions of the key that signed them: a URL
 Access keys work with the objects in a bucket, not the bucket's settings. Keys can't:
 
 - create or delete buckets
-- change the bucket policy, CORS rules, lifecycle rules, or versioning
+- change the bucket policy, CORS rules, lifecycle rules, versioning, or object lock settings
+- permanently delete a specific object version
+- set or change an object's retention or legal hold
 
-Requests for these return `AccessDenied`. Create and delete buckets, and choose which websites can use the bucket from the browser ([Browser uploads](#browser-uploads-cors)), from the dashboard.
+Requests for these return `AccessDenied`. Create and delete buckets, and choose which websites can use the bucket from the browser ([Browser uploads](#browser-uploads-cors)), from the dashboard. Change versioning and object lock settings with the [Update bucket settings](/api/buckets/update-bucket-settings) API.
 
 ## Multipart uploads
 
@@ -133,6 +135,46 @@ In rclone, add these lines to your remote (base64-encode the key with `base64 < 
 sse_customer_algorithm = AES256
 sse_customer_key_base64 = <base64-key>
 ```
+
+## Versioning and object lock
+
+New buckets start with versioning off: overwriting or deleting an object replaces it for good. Turn versioning on and the bucket keeps every version of every object, so you can recover files that were overwritten or deleted.
+
+### Turn on versioning
+
+Use the [Update bucket settings](/api/buckets/update-bucket-settings) API. The bucket must be `ready`, and you need the owner, admin, or developer role.
+
+```bash
+curl -X PATCH "https://api.rumptycloud.com/v1/asset-buckets/<bucket-uid>" \
+  -H "Authorization: Bearer $RUMPTY_TOKEN" \
+  -H "X-Workspace-Slug: <workspace-slug>" \
+  -H "Content-Type: application/json" \
+  -d '{"versioning": "enabled", "noncurrent_version_expiration_days": 30}'
+```
+
+- **Versioning can't be turned off again, only suspended.** Send `"versioning": "suspended"` to stop keeping new versions: versions already stored are kept, and new writes replace the current version. Send `"enabled"` to resume.
+- **Old versions can expire automatically.** `noncurrent_version_expiration_days` deletes a version that many days after it was replaced (up to 3,650). `0`, the default, keeps old versions forever.
+- **Deletes add a delete marker.** With versioning on, `DeleteObject` hides the object but keeps its versions. To get a file back, list its versions with a key that has **list**, then download the version you want (`versionId`) with **read**. Access keys can't permanently delete a version; old versions go when they expire or when the bucket is deleted.
+
+The bucket's `versioning` field shows its state: `disabled`, `enabled`, or `suspended`.
+
+### Object lock
+
+Object lock stops object versions from being deleted or overwritten for a retention period. It can only be chosen **when you create the bucket**, by sending `object_lock` to [Create a bucket](/api/buckets/create-a-bucket); it can't be added to an existing bucket, and it can't be removed.
+
+```json
+{ "name": "audit-archive", "object_lock": { "mode": "governance", "days": 30 } }
+```
+
+- **Versioning is always on** in an object lock bucket and can't be suspended.
+- **Every new version gets the default retention**: `days` is 1 to 3,650.
+- **`governance` mode**: retained versions can't be deleted with access keys, but deleting the bucket removes them.
+- **`compliance` mode**: nobody, including RumptyCloud support, can delete a version or shorten its retention until it expires, and the bucket can't be deleted while it still holds such versions. The only exception is closing your account, which deletes all of its data. Choose this mode only if you need it.
+- **You can change the default retention later** with [Update bucket settings](/api/buckets/update-bucket-settings). The new mode and days apply to versions written from then on; versions already stored keep their retention.
+
+### Storage and billing
+
+Old versions take up space and are billed. While versioning is on (or suspended), a bucket is billed on its total stored size including every version, or on its current objects if that's larger. The bucket's `stored_bytes` field shows the total size of all versions as last measured; it's only reported while versioning is on or suspended. Storage usage figures in the dashboard count current objects only. Set `noncurrent_version_expiration_days` to keep this in check.
 
 ## Browser uploads (CORS)
 
@@ -265,7 +307,6 @@ If a bulk import needs more, split it across several keys or contact support.
 
 ## Not supported yet
 
-- **Versioning and object lock**: keys can read the versioning status (it's always off), but versioning can't be turned on, so deleted or overwritten objects can't be recovered.
 - **Keys limited to a folder**: a key's permissions apply to the whole bucket.
 
 ## Troubleshooting
@@ -278,4 +319,4 @@ If a bulk import needs more, split it across several keys or contact support.
 
 **Bucket name treated as a hostname** (DNS errors such as `<bucket-name>.s3.rumptycloud.com`): enable path-style addressing.
 
-**Storage usage higher than your files add up to**: check for incomplete multipart uploads with `list-multipart-uploads` above. They're removed automatically after 7 days, or you can abort them now.
+**Storage usage higher than your files add up to**: check for incomplete multipart uploads with `list-multipart-uploads` above. They're removed automatically after 7 days, or you can abort them now. If versioning is on, old versions also count; see [Storage and billing](#storage-and-billing).
