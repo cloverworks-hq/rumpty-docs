@@ -33,3 +33,4 @@ Managed databases for apps, demos, and internal tools. Choose **Postgres**, **Re
 
 - [Create a database](./create-a-database)
 - [Connecting](./connecting)
+- [Manage databases from the CLI](/cli/databases)

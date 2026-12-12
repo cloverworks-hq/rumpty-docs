@@ -25,6 +25,8 @@ Logs are retained for **60 days**. The table shows 50 entries per page by defaul
 - Click **Filters** to narrow logs by action or resource type, then click **Apply**. Click **Clear** to reset
 - Click **Refresh** to pull the latest entries
 
+From the terminal, `rumpty audit ls` lists the same entries with the same filters. See [Audit log](/cli/audit-and-operations#audit-log) in the CLI docs.
+
 ## Log entry detail
 
 Click any row to open the full detail panel:

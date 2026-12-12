@@ -47,6 +47,8 @@ psql "postgresql://<username>:<password>@<host>:5432/main_db?sslmode=require"
 
 Or with a GUI client (TablePlus, DBeaver, pgAdmin) using the individual host, port, database, username, and password fields. In the client's SSL settings, set SSL mode to **require**, and enter the **host name** shown in the console, not an IP address: the endpoint routes on the host name, so connecting by IP fails.
 
+From the terminal, `rumpty db info <db> --show-password` prints the same connection details. For a database without a public endpoint, forward a local port through a VM in the same workspace with [`rumpty port-forward`](/cli/port-forward). See [Manage databases from the CLI](/cli/databases).
+
 ## TLS and certificate verification
 
 Public Postgres connections must use TLS. A client that connects without it gets the error `Rumpty public Postgres connections require sslmode=require`.

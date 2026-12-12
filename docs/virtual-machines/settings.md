@@ -23,6 +23,8 @@ Verification issues a TLS certificate for the domain; this can take a minute. Wh
 Use a subdomain such as `www.example.com`. Root domains are not supported yet.
 :::
 
+With the CLI, `rumpty vm domain add`, `verify`, `ls` and `rm` do the same. See [Custom domains](/cli/vm#custom-domains).
+
 ## Exposed ports
 
 Expose internal services running on the VM to the public web over secure HTTPS:

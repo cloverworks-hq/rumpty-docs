@@ -48,7 +48,7 @@ export RUMPTY_API_KEY=rumpty_...
 The agent uses that key. In each workspace it can do only what the key's permissions and your role both allow, and the server only lists the tools the key's permissions cover. A key created in the console with the default permissions can manage resources and secrets, and cannot see billing, members or audit logs. A viewer still cannot change anything. Give the key a clear name such as `Cursor MCP` so you can spot it in [audit logs](/audit-logs/introduction), and revoke it to cut the agent off.
 
 :::tip
-With the [Rumpty CLI](/cli/introduction), `rumpty mcp <client>` prints the setup below for one client, and `rumpty mcp install <client>` writes it into the client's config file for you. Neither ever prints or saves your key. See [Connect an AI client](/cli/mcp).
+With the [Rumpty CLI](/cli/introduction), `rumpty mcp <client> --api-key` prints the setup below for one client, and `rumpty mcp install <client> --api-key` writes it into the client's config file for you. `--api-key` needs CLI v0.5.0 or later; without it, v0.5.0 sets up browser sign-in instead, and earlier versions print these API key steps. Neither ever prints or saves your key. See [Connect an AI client](/cli/mcp).
 :::
 
 ## Connect your client

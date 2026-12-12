@@ -52,6 +52,17 @@ Snapshots consume storage and are billed for the storage they use (shown as **Bi
 
 Deletion permanently removes the snapshot and its stored data; you will no longer be able to restore from it.
 
+## Use the CLI
+
+`rumpty vm snapshot` lists, takes, restores and deletes snapshots from the terminal:
+
+```bash
+rumpty vm snapshot create my-vm --name before-upgrade
+rumpty vm snapshot restore my-vm before-upgrade
+```
+
+See [Snapshots](/cli/vm#snapshots) in the CLI docs.
+
 ## When to use snapshots
 
 | Situation | Recommendation |

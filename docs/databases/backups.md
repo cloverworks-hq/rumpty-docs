@@ -6,10 +6,23 @@ sidebar_label: Backups
 
 # Database Backups
 
-Automatic backups are not available yet. There is no Backups tab in the console, and no scheduled snapshots, point-in-time recovery, or managed restore flow. Until managed backups ship, you are responsible for backing up your data.
+Databases are backed up with snapshots of their data:
+
+- **Daily snapshots**: every paid database gets a free snapshot each day, kept for 7 days.
+- **Your own snapshots**: take one before a risky change, such as a migration. They are billed for their storage and kept until you delete them, even after the database is deleted. Delete ones you no longer need with [the API](/api/databases/delete-a-database-snapshot).
+
+You can restore a snapshot into the same database, which replaces its current data, or create a new database from it. Point-in-time recovery is not available. Not every database supports snapshots yet; for one that doesn't, the snapshot commands return an error.
+
+Snapshots are managed with the [CLI](/cli/databases#snapshots) and the [API](/api/databases/list-database-snapshots):
+
+```bash
+rumpty db snapshot ls my-db
+rumpty db snapshot create my-db --name before-migration
+rumpty db snapshot restore my-db before-migration
+```
 
 :::warning
-Deleting a database removes the instance and its data. There is no platform-side backup to restore from.
+Restoring a snapshot replaces the database's data; anything written since the snapshot is lost. Deleting a database removes the instance and its data; its snapshots are kept.
 :::
 
 ## Back up manually

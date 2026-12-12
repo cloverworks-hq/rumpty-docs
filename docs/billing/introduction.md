@@ -71,6 +71,8 @@ Free allowances active for this cycle, with used and remaining amounts. Resource
 - The billing cycle end date is also shown in your profile under **Account → Billing cycle**
 - Your cloud credit and invoices are kept in USD. Nigerian accounts pay in naira and are charged exactly the amount entered; other accounts pay in US dollars
 
+From the terminal, `rumpty billing` shows your balance, this cycle's charges and what is billable now, and `rumpty billing invoices` lists your invoices. See [Check your billing](/cli/billing).
+
 ## AI inference tokens
 
 Every account includes a pool of free inference tokens per billing cycle. From the **Settings** tab, you can enable **Token overage** to keep using inference after the free pool is exhausted; overage is billed per million tokens and requires wallet credit. You can turn it off at any time.

@@ -36,6 +36,16 @@ Attaching a policy replaces all previously open ports with only what the policy 
 
 From the resource's **Firewall** tab, click **Detach** on the attached policy's card. When no policies remain attached, the resource reverts to its built-in network behavior.
 
+## Use the CLI
+
+```bash
+rumpty firewall attach web web-1
+rumpty firewall attach web my-postgres --type database
+rumpty firewall detach web web-1
+```
+
+See [Manage firewall policies](/cli/firewalls) for every command, including rules.
+
 :::note
 Deleting a policy's rules does not stop enforcement — an attached policy with no rules blocks all inbound traffic. To stop filtering, detach the policy.
 :::
