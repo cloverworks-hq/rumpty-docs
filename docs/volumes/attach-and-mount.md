@@ -12,6 +12,8 @@ From the volume detail page, click **Attach to VM** and select a target VM in th
 
 Or from the VM's create form: select an existing volume under **Select or Create Volumes**.
 
+Or with the CLI: `rumpty volume attach <volume> <vm>`, and `rumpty volume detach <volume>` to detach. See [Manage volumes](/cli/volumes).
+
 ## Automatic mounting
 
 Attached volumes are mounted automatically inside the VM; no manual steps are needed in the default flow:

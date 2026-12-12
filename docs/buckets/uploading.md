@@ -16,6 +16,14 @@ rumpty sync ~/sales-reports my-backups --watch
 
 See [Sync a Local Folder](/cli/sync) for filtering, restore, and background daemon mode.
 
+To upload or download a single file, use `rumpty bucket cp`:
+
+```bash
+rumpty bucket cp ./report.pdf my-backups/reports/
+```
+
+See [Manage buckets](/cli/buckets) for every bucket command, including access keys.
+
 ## Upload via the dashboard
 
 From the bucket detail page, drag and drop files into the upload area, or click **Upload files**. Supported types: images (PNG, JPEG, WebP, GIF, SVG), documents (PDF, TXT, HTML, Markdown, CSV, DOCX), and video (MP4, WebM, MOV, MKV, AVI, HLS playlists and segments).

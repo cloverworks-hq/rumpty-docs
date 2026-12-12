@@ -74,16 +74,31 @@ These flags work with any command:
 |---------|-------------|
 | [`login`](./login) | Authenticate with Rumpty |
 | [`logout`](./login#logout) | Remove the local Rumpty session |
+| [`workspaces`](./workspaces) (aliases `ws`, `workspace`) | List workspaces, and manage members, roles and invitations |
 | [`ssh`](./ssh) | Open an SSH session to a workspace VM |
-| [`sync`](./sync) | Sync a local folder to a bucket in object storage |
+| [`port-forward`](./port-forward) | Forward local ports to a VM |
 | [`copy`](./copy) (alias `cp`) | Copy files between your machine and a VM |
 | [`exec`](./exec) | Run a non-interactive command on a VM |
+| [`sync`](./sync) | Sync a local folder to a bucket in object storage |
 | [`expose`](./expose) | Expose a VM service with a public URL |
 | [`unexpose`](./expose#remove-an-exposed-service) | Remove a VM service public URL |
-| [`vm`](./vm) | Manage workspace VMs: `ls`, `start`, `stop`, `reboot`, `delete`, `expose ls` |
-| [`load-balancer`](./load-balancer) (aliases `lb`, `load-balancers`) | Manage load balancers: `ls`, `get`, `create`, `update`, `add-target`, `remove-target`, `delete` |
-| [`workspaces`](./workspaces) | List workspaces you can access |
+| [`vm`](./vm) | Manage workspace VMs: `ls`, `get`, `create`, `start`, `stop`, `reboot`, `delete`, `metrics`, `domain`, `snapshot`, `expose ls` |
+| [`deploy`](./deployments) | Inspect and manage deployments: `ls`, `get`, `runs`, `logs`, `env`, `redeploy`, `restart`, `rollback` |
+| [`db`](./databases) | Manage databases: `ls`, `info`, `create`, `query`, `resize`, `rotate-password`, `rm`, `snapshot` |
+| [`bucket`](./buckets) | Manage buckets, objects and access keys: `ls`, `create`, `rm`, `objects`, `cp`, `rm-object`, `keys` |
+| [`volume`](./volumes) | Manage volumes: `ls`, `get`, `create`, `attach`, `detach`, `rm` |
+| [`firewall`](./firewalls) | Manage firewall policies: `ls`, `get`, `create`, `rm`, `rule`, `attach`, `detach` |
+| [`load-balancer`](./load-balancer) (aliases `lb`, `load-balancers`) | Manage load balancers: `ls`, `get`, `traffic`, `create`, `update`, `add-target`, `remove-target`, `delete` |
+| [`billing`](./billing) | Show your balance and this cycle's usage, and list invoices |
+| [`audit`](./audit-and-operations#audit-log) | View the audit log |
+| [`ops`](./audit-and-operations#operations) | See background operations, such as VM starts, deletes and domain changes |
 | [`mcp`](./mcp) | Show how to connect an AI client to Rumpty MCP |
+| `k8s` | Manage Kubernetes clusters: `ls`, `get`, `create`, `kubeconfig`, `rm` |
+| `ssh-key` | Manage the SSH public keys on your account: `ls`, `add`, `rm` |
+| `api-key` | Manage your API keys: `ls`, `create`, `revoke` |
+| `plans`, `images`, `zones` | List VM plans, OS images and zones, for `rumpty vm create` |
+| `whoami` | Show the signed-in account |
+| `version` | Show the CLI version; `--check` looks for a newer release |
 | `completion` | Generate shell autocompletion script |
 
 Use `rumpty [command] --help` for details on any command.
