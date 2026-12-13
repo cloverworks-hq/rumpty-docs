@@ -10,7 +10,7 @@ Go to **Compute → Deployments → New deployment**.
 
 ## Source
 
-Deployments are created from a **GitHub** repository (connected through the GitHub App, see [GitHub deploy](./github-deploy)). Give the deployment a **Name**, pick a repository and branch, and optionally set a **Root directory** (e.g. `apps/api`) for monorepos.
+In the console, deployments are created from a **GitHub** repository (connected through the GitHub App, see [GitHub deploy](./github-deploy)). To deploy a folder from your machine instead, use the CLI; see [Deploy from a Folder](./deploy-from-a-folder). Give the deployment a **Name**, pick a repository and branch, and optionally set a **Root directory** (e.g. `apps/api`) for monorepos.
 
 ## Application type
 

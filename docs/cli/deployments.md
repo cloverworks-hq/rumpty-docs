@@ -6,11 +6,12 @@ sidebar_label: Deployments
 
 # Manage Deployments
 
-`rumpty deploy` lists and inspects your [deployments](/deployments/introduction), shows their logs, manages their environment variables, and redeploys, restarts or rolls them back. Available in CLI v0.5.0 and later.
+`rumpty deploy` deploys a folder from your machine. Its subcommands list and inspect your [deployments](/deployments/introduction), show their logs, manage their environment variables, and redeploy, restart or roll them back. The subcommands are available in CLI v0.5.0 and later. Deploying a folder needs a CLI newer than v1.2.0.
 
 ## Quick start
 
 ```bash
+rumpty deploy
 rumpty deploy ls
 rumpty deploy get my-app
 rumpty deploy logs my-app --follow
@@ -20,6 +21,7 @@ rumpty deploy logs my-app --follow
 
 | Command | What it does |
 |---------|--------------|
+| `rumpty deploy [path]` | Upload a folder (the current one by default) and deploy it |
 | `rumpty deploy ls` | List deployments |
 | `rumpty deploy get <deployment>` | Show a deployment's details and recent runs |
 | `rumpty deploy runs <deployment>` | List a deployment's builds and deploys, newest first |
@@ -33,6 +35,40 @@ rumpty deploy logs my-app --follow
 
 A deployment can be given by name, slug or UID. All commands that print data take `-o json`.
 
+## Deploy a folder
+
+```bash
+rumpty deploy
+rumpty deploy ./api --name api --plan deploy-tiny --port 3000
+rumpty deploy --dry-run
+rumpty deploy --yes --json --plan deploy-tiny
+rumpty deploy --deployment my-app --message "fix login" --detach
+```
+
+The first deploy from a folder asks for a name, workspace, plan and port, creates the app, and links the folder to it in `.rumpty/project.json`. Later deploys from the folder go to the same app without asking. The CLI streams the build and prints the app's URL when it is live.
+
+Files matched by `.rumptyignore` (or, without one, `.gitignore`) are left out, and so are `.git`, `node_modules` and `.rumpty`. Files that look like secrets, such as `.env` or `*.pem`, stop the deploy.
+
+See [Deploy from a Folder](/deployments/deploy-from-a-folder) for the full guide: ignore rules, the secrets guard, the link file, CI, limits and troubleshooting.
+
+| Flag | Description |
+|------|-------------|
+| `--name` | Name for a new deployment. Default: the folder's name |
+| `--plan` | Plan for a new deployment. Default: the Free plan if you can use it, else the cheapest. Required without a terminal |
+| `--port` | Port the app listens on. Default: found in the `Dockerfile` or `package.json`, else `8080` |
+| `--ws` | Workspace for a new deployment. A global flag; see [Global flags](./introduction#global-flags) |
+| `--deployment` | Deploy to this existing deployment (name, slug or UID) instead of the linked one. It must have been created with `rumpty deploy` |
+| `-y`, `--yes` | Accept the defaults instead of asking |
+| `--dry-run` | List the files that would be uploaded and their total size, without uploading |
+| `--json` | Print the result as JSON. Progress and the build log go to stderr |
+| `--detach` | Return once the deploy has started instead of streaming the build |
+| `--message` | Note saved with the run, shown by `rumpty deploy runs`. Not saved on the first deploy |
+| `--include-secrets` | Upload files that look like secrets |
+
+`--name`, `--plan` and `--port` only apply when the deploy creates the app. Ctrl-C while the build streams stops watching; the deploy keeps going.
+
+A folder named like a subcommand, such as `logs`, is deployed with `rumpty deploy ./logs`.
+
 ## List and inspect
 
 ```bash
@@ -41,7 +77,7 @@ rumpty deploy get my-app
 rumpty deploy get my-app -o json
 ```
 
-`ls` shows each deployment's name, status, plan, branch and URL. `get` shows the status, URL and custom domain, plan, replicas and scale to zero, repository, branch, app type, build method, port, auto deploy, pending environment changes, the last failure or crash loop if there is one, the 5 most recent runs, a day-by-day count of runs over the last 7 days, and any pull request previews. Its JSON has `deployment`, `recent_runs` and `activity` objects.
+`ls` shows each deployment's name, status, plan, branch and URL. `get` shows the status, URL and custom domain, plan, replicas and scale to zero (see [Scaling and Sleeping](/deployments/scaling)), repository, branch, app type, build method, port, auto deploy, pending environment changes, the last failure or crash loop if there is one, the 5 most recent runs, a day-by-day count of runs over the last 7 days, and any pull request previews. Its JSON has `deployment`, `recent_runs` and `activity` objects.
 
 ## Runs and logs
 
@@ -90,7 +126,7 @@ rumpty deploy runs my-app
 rumpty deploy rollback my-app --run 01a22b8f --yes --follow
 ```
 
-- `redeploy` rebuilds and deploys the deployment's branch, picking up saved environment changes.
+- `redeploy` rebuilds and deploys the deployment's branch, picking up saved environment changes. For an app deployed from a folder, it rebuilds the last uploaded files; run `rumpty deploy` to upload new ones.
 - `restart` restarts the app without rebuilding. It doesn't ask for confirmation.
 - `rollback` deploys the image an earlier successful run built, without rebuilding. Runs whose image has been cleaned up can't be rolled back to. It asks for confirmation; without a terminal it refuses unless you pass `--yes`.
 

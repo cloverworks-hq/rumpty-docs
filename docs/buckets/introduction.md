@@ -31,6 +31,16 @@ S3-compatible image buckets for uploads, SDK access, and public or signed image 
 
 Bucket status refreshes automatically while a bucket is being created.
 
+## Managed buckets
+
+Some buckets are created and run by RumptyCloud for you. They show in your bucket list like any other bucket, but they are read-only: you can't upload to them, delete objects or the bucket, change their settings, or create access keys that can write or delete.
+
+| Bucket | Holds |
+|--------|-------|
+| `rumpty-deploy-sources` | Folders uploaded with `rumpty deploy`. Created the first time you [deploy from a folder](/deployments/deploy-from-a-folder) in the workspace. Old uploads are cleaned up automatically, and the bucket is not billed |
+
+The name `rumpty-deploy-sources` is reserved, so you can't create a bucket with it.
+
 ## What's next
 
 - [Create a bucket](./create-a-bucket)
