@@ -46,6 +46,7 @@ const sidebars: SidebarsConfig = {
             'deployments/create-a-deployment',
             'deployments/github-deploy',
             'deployments/deploy-from-a-folder',
+            'deployments/rumpty-toml',
             'deployments/ports',
             'deployments/scaling',
             'deployments/persistent-storage',

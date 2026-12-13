@@ -42,6 +42,7 @@ rumpty vm create web-1 --plan micro --image ubuntu-2604-lts --ssh-key "$SSH_KEY_
 | `rumpty vm start <vm>` | Start a stopped VM |
 | `rumpty vm stop <vm>` | Stop a running VM |
 | `rumpty vm reboot <vm>` | Reboot a VM |
+| `rumpty vm resize <vm> --plan <plan>` | Move a VM to another plan |
 | `rumpty vm delete <vm>` | Delete a VM |
 
 ```bash
@@ -51,6 +52,12 @@ rumpty vm reboot test-vm7
 ```
 
 From CLI v0.5.0, `vm delete` asks you to type the VM's slug (as `rumpty vm ls` shows it) to confirm. In scripts and other non-interactive shells, pass `--yes`. Earlier versions delete without asking.
+
+`vm resize` moves a VM to another compute plan from `rumpty plans` and waits for it to finish. A running VM restarts with the new CPU and memory; a stopped VM gets them on its next start. Billing switches to the new plan's rate straight away. The disk only grows: a plan with a smaller disk than the VM already has is refused. Ephemeral VMs can only move between ephemeral plans, and persistent VMs between persistent plans. It asks you to confirm; `--yes` skips it and is needed without a terminal.
+
+```bash
+rumpty vm resize web-1 --plan medium
+```
 
 :::warning
 `vm delete` removes the VM and everything on its disk. Deleted VMs cannot be brought back.

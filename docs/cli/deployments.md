@@ -22,6 +22,7 @@ rumpty deploy logs my-app --follow
 | Command | What it does |
 |---------|--------------|
 | `rumpty deploy [path]` | Upload a folder (the current one by default) and deploy it |
+| `rumpty deploy diff [path]` | Show what a deploy of a folder would change |
 | `rumpty deploy ls` | List deployments |
 | `rumpty deploy get <deployment>` | Show a deployment's details and recent runs |
 | `rumpty deploy runs <deployment>` | List a deployment's builds and deploys, newest first |
@@ -32,6 +33,7 @@ rumpty deploy logs my-app --follow
 | `rumpty deploy redeploy <deployment>` | Rebuild and deploy the deployment's branch |
 | `rumpty deploy restart <deployment>` | Restart without rebuilding |
 | `rumpty deploy rollback <deployment> --run <id>` | Deploy an earlier run's image again, without rebuilding |
+| `rumpty deploy rm <deployment>` | Delete a deployment |
 
 A deployment can be given by name, slug or UID. All commands that print data take `-o json`.
 
@@ -67,7 +69,42 @@ See [Deploy from a Folder](/deployments/deploy-from-a-folder) for the full guide
 
 `--name`, `--plan` and `--port` only apply when the deploy creates the app. Ctrl-C while the build streams stops watching; the deploy keeps going.
 
-A folder named like a subcommand, such as `logs`, is deployed with `rumpty deploy ./logs`.
+A folder named like a subcommand, such as `logs` or `diff`, is deployed with `rumpty deploy ./logs`.
+
+## Settings in rumpty.toml
+
+A [`rumpty.toml`](/deployments/rumpty-toml) at the top of the folder keeps the app's settings next to its code:
+
+```bash
+rumpty init                      # write a starter file (--force replaces one)
+rumpty config validate           # check it offline; exits 1 with each problem and its line
+rumpty config pull               # write it from the linked deployment (--deployment, --include-env, - for stdout)
+```
+
+`rumpty deploy` checks the file before uploading anything and stops on any problem. Then it saves the settings the file sets, and only those, plus its `[env]` variables as plain (not secret) variables, and deploys. It prints what it applied, for example `Applied rumpty.toml: port, start command, health path, scale, 2 env vars`; `--json` adds it under `rumpty_toml`. A new deployment takes its port from the file instead of asking. If the server refuses a value, nothing is deployed. `--dry-run` shows what the file would change without changing anything.
+
+## See what a deploy would change
+
+```bash
+rumpty deploy diff
+rumpty deploy diff ./api --stat
+rumpty deploy diff --name-only
+rumpty deploy diff --deployment my-app --json
+rumpty deploy diff --exit-code --no-pager
+```
+
+`diff` compares the files `rumpty deploy` would upload (same ignore rules and secret check) with the source of the deployment's live run, then lists what `rumpty.toml` would change in its settings (`port: 8080 → 3000`). Binary files and files over 1 MiB are listed without contents. Reading the live source needs permission to read the deployment's secrets; without it only the settings are compared (and `--exit-code` exits 2). For an app built from git it prints the live commit and a GitHub compare link.
+
+On a terminal the output goes through `$RUMPTY_PAGER`, `$PAGER` or `less`.
+
+| Flag | Description |
+|------|-------------|
+| `--stat` | Show the changed files and their line counts, without the diffs |
+| `--name-only` | Show only the names of changed files |
+| `--json` | Print the changed files with their status and line counts |
+| `--exit-code` | Exit 1 when there are differences and 2 when it can't compare. Without it, `diff` exits 0 |
+| `--no-pager` | Don't use a pager |
+| `--deployment` | Compare with this deployment instead of the linked one |
 
 ## List and inspect
 
@@ -131,6 +168,16 @@ rumpty deploy rollback my-app --run 01a22b8f --yes --follow
 - `rollback` deploys the image an earlier successful run built, without rebuilding. Runs whose image has been cleaned up can't be rolled back to. It asks for confirmation; without a terminal it refuses unless you pass `--yes`.
 
 With `--follow`, `redeploy` and `rollback` stream the run until it finishes and exit with status 1 if it fails.
+
+## Delete a deployment
+
+```bash
+rumpty deploy rm my-app
+rumpty deploy rm my-app --yes --detach
+rumpty deploy rm my-app --yes --json
+```
+
+`rm` (alias `delete`) removes the app, its runs and its uploaded sources. This can't be undone. It asks for confirmation; `--yes` skips it, and without a terminal `--yes` is required. It waits until the app is torn down; `--detach` returns once the deletion has started. If the current folder is linked to the deployment in `.rumpty/project.json`, the link is removed.
 
 ## Requirements
 

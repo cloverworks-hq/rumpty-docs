@@ -27,6 +27,7 @@ Your deployments overview shows four live counters:
 - [Create a deployment](./create-a-deployment)
 - [GitHub deploy](./github-deploy)
 - [Deploy from a folder](./deploy-from-a-folder)
+- [Settings in rumpty.toml](./rumpty-toml)
 - [Ports & health checks](./ports)
 - [Scaling and sleeping](./scaling)
 - [Manage deployments from the CLI](/cli/deployments)
