@@ -83,7 +83,7 @@ These flags work with any command:
 | [`expose`](./expose) | Expose a VM service with a public URL |
 | [`unexpose`](./expose#remove-an-exposed-service) | Remove a VM service public URL |
 | [`vm`](./vm) | Manage workspace VMs: `ls`, `get`, `create`, `start`, `stop`, `reboot`, `delete`, `metrics`, `domain`, `snapshot`, `expose ls` |
-| [`deploy`](./deployments) | Inspect and manage deployments: `ls`, `get`, `runs`, `logs`, `env`, `redeploy`, `restart`, `rollback` |
+| [`deploy`](./deployments) | Deploy a folder (`deploy [path]`), and inspect and manage deployments: `ls`, `get`, `runs`, `logs`, `env`, `redeploy`, `restart`, `rollback` |
 | [`db`](./databases) | Manage databases: `ls`, `info`, `create`, `query`, `resize`, `rotate-password`, `rm`, `snapshot` |
 | [`bucket`](./buckets) | Manage buckets, objects and access keys: `ls`, `create`, `rm`, `objects`, `cp`, `rm-object`, `keys` |
 | [`volume`](./volumes) | Manage volumes: `ls`, `get`, `create`, `attach`, `detach`, `rm` |
