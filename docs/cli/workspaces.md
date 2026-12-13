@@ -20,6 +20,8 @@ rumpty ws -o json
 | Command | What it does |
 |---------|--------------|
 | `rumpty ws` | List the workspaces you can access |
+| `rumpty ws use <workspace>` | Set the default workspace for commands run without `--ws` |
+| `rumpty ws current` | Show the workspace commands will use, and where it comes from |
 | `rumpty ws members <workspace>` | List a workspace's members and their roles |
 | `rumpty ws invite <workspace> <email>` | Email someone an invitation to join |
 | `rumpty ws invitations <workspace>` | List pending invitations |
@@ -28,6 +30,18 @@ rumpty ws -o json
 | `rumpty ws remove <workspace> <member>` | Remove a member |
 
 The subcommands take the workspace (slug, name or UID) as their first argument. A member can be given by username, email or UID. `ws`, `members` and `invitations` take `-o json`.
+
+## Default workspace
+
+Pick the workspace later commands use, so you don't need `--ws` every time:
+
+```bash
+rumpty ws use prod-team
+rumpty ws current
+rumpty ws use --clear
+```
+
+The default applies to commands run without `--ws` or `$RUMPTY_WORKSPACE`. `rumpty ws current` shows which workspace is in effect and where it comes from, and `--clear` removes the default. The default belongs to the current login and API URL, and `rumpty logout` removes it. A default needs `rumpty login`; with an API key, set `RUMPTY_WORKSPACE` instead.
 
 ## Roles
 

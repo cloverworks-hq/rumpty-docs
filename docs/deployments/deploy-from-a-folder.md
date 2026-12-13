@@ -57,6 +57,8 @@ Your app must listen on the port you choose. See [Ports & Health Checks](./ports
 
 The app is built with the **Auto** build method: the platform detects your stack and builds it. You can change other settings, such as the plan, environment variables and [scaling](./scaling), in the console like any other deployment.
 
+To keep settings such as the port, start command, health path and scaling next to your code, add a [`rumpty.toml`](./rumpty-toml). Run `rumpty deploy diff` to see what a deploy would change before you run it.
+
 ## Later runs
 
 The first deploy saves a link to the app in `.rumpty/project.json`. After that, `rumpty deploy` in the same folder goes straight to that app. It asks no questions, and `--name`, `--plan` and `--port` are ignored.

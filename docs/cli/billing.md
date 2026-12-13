@@ -6,7 +6,7 @@ sidebar_label: Billing
 
 # Check Your Billing
 
-`rumpty billing` shows your wallet balance and this billing cycle's charges, what is billable right now, and your free allowances. `rumpty billing invoices` lists your invoices. See [Billing](/billing/introduction) for how billing works. Available in CLI v0.5.0 and later.
+`rumpty billing` shows your wallet balance and this billing cycle's charges, what is billable right now, and your free allowances. `rumpty billing invoices` lists your invoices and downloads them as PDFs. See [Billing](/billing/introduction) for how billing works. Available in CLI v0.5.0 and later.
 
 ## Quick start
 
@@ -34,6 +34,16 @@ The output starts with your balance, the current billing cycle, the charges so f
 rumpty billing invoices
 rumpty billing invoices -o json
 ```
+
+Save an invoice as a PDF with its number from `rumpty billing invoices`, or its UID:
+
+```bash
+rumpty billing invoices download INV-2026-000123
+rumpty billing invoices download INV-2026-000123 --output ~/Documents/
+rumpty billing invoices download INV-2026-000123 --output rumpty-october.pdf --force
+```
+
+The default file is `invoice-<number>.pdf` in the current folder. When `--output` is a folder, the file is saved in it. An existing file is only replaced with `--force`.
 
 ## Flags
 

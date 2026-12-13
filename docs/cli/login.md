@@ -46,12 +46,19 @@ If you are already signed in, `rumpty login` prints `Already logged in as <your-
 You can also sign in with an API key, which stores a session the same way:
 
 ```bash
-rumpty login --token <your-api-key>
+rumpty login --token-stdin
+printenv RUMPTY_API_KEY | rumpty login --token-stdin
 ```
 
+`--token-stdin` asks for the key without showing it, or reads it from a pipe in scripts, so the key stays out of your shell history and the process list. `rumpty login --token <your-api-key>` also works, but the key is visible in your shell history.
+
 :::tip
-For non-interactive environments like CI pipelines, skip `rumpty login` entirely. Pass your API key via the `--token` flag or `RUMPTY_API_KEY` environment variable instead. Generate one from [Personal API keys](/settings/api-keys) on your profile.
+For non-interactive environments like CI pipelines, skip `rumpty login` and set the `RUMPTY_API_KEY` environment variable, or pipe the key to `rumpty login --token-stdin`. Generate one from [Personal API keys](/settings/api-keys) on your profile.
 :::
+
+## Where the session is stored
+
+The session, and the short-lived SSH keys `rumpty ssh` caches between runs, are stored in your OS keychain (macOS Keychain, Windows Credential Manager, or the Secret Service on Linux), with other settings in `~/.config/rumpty`. Without a keychain, as on most servers and CI runners, they are kept in `~/.config/rumpty` readable only by you. Set `RUMPTY_NO_KEYCHAIN=1` to always use the file.
 
 ## Logout
 

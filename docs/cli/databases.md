@@ -22,6 +22,8 @@ rumpty db query prod-db "SELECT count(*) FROM users"
 |---------|--------------|
 | `rumpty db ls` (alias `list`) | List databases in the workspace |
 | `rumpty db info <db>` | Show a database and its connection details |
+| `rumpty db plans` | List database plans with their size and monthly price |
+| `rumpty db versions` | List the engine versions databases can be created with |
 | `rumpty db create <name>` | Create a database and wait until it is ready |
 | `rumpty db query <db> <statement>` | Run one read-only query and print the result |
 | `rumpty db resize <db> --plan <plan>` | Move a database to another plan |
@@ -57,7 +59,7 @@ rumpty db create cache --engine redis --version 8.1 --plan database-redis-playgr
 rumpty db create restored-db --snapshot 019a9e10-7a8c-7d0e-9f1a-2b3c4d5e6f7a
 ```
 
-`--engine`, `--version` and `--plan` are required unless you create from a snapshot. `--plan` takes a plan slug; find the slugs with [List database plans](/api/databases/list-database-plans) in the API reference. The command waits up to 10 minutes for the database to be ready, then prints the `rumpty db info` command to see its connection details.
+`--engine`, `--version` and `--plan` are required unless you create from a snapshot. `--plan` takes a plan slug from `rumpty db plans`, and `--version` a version from `rumpty db versions`. Both take `--engine` to show one engine, and `-o json`. Plans are per engine and zone, so pass the same `--engine` to `db create`. The command waits up to 10 minutes for the database to be ready, then prints the `rumpty db info` command to see its connection details.
 
 | Flag | Description |
 |------|-------------|
