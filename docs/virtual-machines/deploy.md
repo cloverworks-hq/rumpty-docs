@@ -10,18 +10,13 @@ The Deploy tab gives you everything needed to ship build artifacts to this VM, e
 
 ## How it works
 
-Your build runs in GitHub Actions. The Rumpty action uploads the build output to the VM and runs your after-deploy command. Your build stays in GitHub; only the artifact is transferred.
+Your build runs in GitHub Actions. The [Rumpty deploy action](https://github.com/cloverworks-hq/rumpty-deploy-action) uploads the build output to the VM through the Rumpty tunnel and runs your after-deploy command. The VM needs no public IP or open SSH port, so actions that SSH to port 22 (such as `appleboy/scp-action`) won't work. Your build stays in GitHub; only the artifact is transferred.
 
 ## GitHub Actions setup
 
-### Step 1: Add secrets
+### Step 1: Add the API key secret
 
-Add these two secrets to your GitHub repository under **Settings → Secrets → Actions**:
-
-| Secret | Value |
-|--------|-------|
-| `RUMPTY_TOKEN` | Your platform API token (shown on the Deploy tab) |
-| `RUMPTY_VM_ID` | The VM's unique ID (shown on the Deploy tab) |
+[Create an API key](/settings/api-keys) and add it to your GitHub repository as the secret `RUMPTY_API_KEY` under **Settings → Secrets and variables → Actions**. The key needs the `runtime.connect` permission, which is in the default set.
 
 ### Step 2: Configure a reverse proxy
 
@@ -61,14 +56,26 @@ jobs:
           npm run build
 
       - name: Deploy to RumptyCloud
-        uses: rumptycloud/deploy-action@v1
+        uses: cloverworks-hq/rumpty-deploy-action@v1
         with:
-          token: ${{ secrets.RUMPTY_TOKEN }}
-          vm-id: ${{ secrets.RUMPTY_VM_ID }}
-          source: ./dist
+          api-key: ${{ secrets.RUMPTY_API_KEY }}
+          workspace: <workspace-slug>
+          vm: <vm-name>
+          source: dist/
           target: /var/www/<vm-name>
           after-deploy: sudo systemctl reload nginx
 ```
+
+| Input | Description |
+|-------|-------------|
+| `api-key` | Your API key, from a secret |
+| `workspace` | The workspace slug |
+| `vm` | The VM name or ID |
+| `source` | Paths to upload, one per line. `dist/` uploads the folder's contents; `dist` uploads the folder itself |
+| `target` | Absolute directory on the VM, created if missing |
+| `after-deploy` | Optional script run on the VM from `target`, with `bash -euo pipefail` |
+
+See the [action's README](https://github.com/cloverworks-hq/rumpty-deploy-action#readme) for all inputs and more examples.
 
 ### Step 4: Push to deploy
 
