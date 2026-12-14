@@ -14,9 +14,23 @@ Your build runs in GitHub Actions. The [Rumpty deploy action](https://github.com
 
 ## GitHub Actions setup
 
-### Step 1: Add the API key secret
+### Step 1: Add secrets
 
-[Create an API key](/settings/api-keys) and add it to your GitHub repository as the secret `RUMPTY_API_KEY` under **Settings → Secrets and variables → Actions**. The key needs the `runtime.connect` permission, which is in the default set.
+Add these two secrets to your GitHub repository under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+|--------|-------|
+| `RUMPTY_API_KEY` | An [API key](/settings/api-keys). It opens the Rumpty tunnel and needs the `runtime.connect` permission, which is in the default set |
+| `RUMPTY_SSH_KEY` | A private SSH key without a passphrase whose public key is on the VM. The VM still checks your SSH key, as it does for `rumpty ssh` |
+
+To make a deploy key and authorise it on an existing VM:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C github-deploy -f rumpty-deploy
+rumpty exec <vm-name> --ws <workspace-slug> -- sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys' < rumpty-deploy.pub
+```
+
+Store the contents of `rumpty-deploy` as `RUMPTY_SSH_KEY`, then delete the local copy.
 
 ### Step 2: Configure a reverse proxy
 
@@ -59,6 +73,7 @@ jobs:
         uses: cloverworks-hq/rumpty-deploy-action@v1
         with:
           api-key: ${{ secrets.RUMPTY_API_KEY }}
+          ssh-key: ${{ secrets.RUMPTY_SSH_KEY }}
           workspace: <workspace-slug>
           vm: <vm-name>
           source: dist/
@@ -69,6 +84,7 @@ jobs:
 | Input | Description |
 |-------|-------------|
 | `api-key` | Your API key, from a secret |
+| `ssh-key` | A private SSH key whose public key is on the VM, from a secret |
 | `workspace` | The workspace slug |
 | `vm` | The VM name or ID |
 | `source` | Paths to upload, one per line. `dist/` uploads the folder's contents; `dist` uploads the folder itself |
