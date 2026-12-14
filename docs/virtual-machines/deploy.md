@@ -27,7 +27,9 @@ To make a deploy key and authorise it on an existing VM:
 
 ```bash
 ssh-keygen -t ed25519 -N '' -C github-deploy -f rumpty-deploy
-rumpty exec <vm-name> --ws <workspace-slug> -- sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys' < rumpty-deploy.pub
+rumpty exec <vm-name> --ws <workspace-slug> -- sh -c 'umask 077; mkdir -p ~/.ssh; f=~/.ssh/authorized_keys
+  if [ -s "$f" ] && [ -n "$(tail -c1 "$f")" ]; then echo >> "$f"; fi
+  printf "%s\n" "$1" >> "$f"' _ "$(cat rumpty-deploy.pub)"
 ```
 
 Store the contents of `rumpty-deploy` as `RUMPTY_SSH_KEY`, then delete the local copy.
