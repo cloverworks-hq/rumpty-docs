@@ -11,6 +11,8 @@ Manage workspaces, VMs, and resources on the RumptyCloud platform from your term
 
 ## Install
 
+### macOS and Linux
+
 Install the latest release with the install script:
 
 ```bash
@@ -29,7 +31,27 @@ curl -fsSL https://get.rumptycloud.com | RUMPTY_VERSION=v0.0.6 sh
 curl -fsSL https://get.rumptycloud.com | RUMPTY_INSTALL_DIR="$HOME/.local/bin" sh
 ```
 
-Verify the install:
+### Windows
+
+Run this in PowerShell (5.1 or later):
+
+```powershell
+irm https://get.rumptycloud.com/install.ps1 | iex
+```
+
+The script downloads the release for your architecture (x64 or ARM64), verifies its checksum, and installs `rumpty.exe` to `%LOCALAPPDATA%\Programs\rumpty`. It adds that folder to your user `Path`; open a new terminal if `rumpty` isn't found afterwards. It stops if the checksum is missing or does not match. If [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed, it also verifies the release signature and stops if the signature does not match.
+
+Optional overrides, set before running the script:
+
+```powershell
+# Install a specific version
+$env:RUMPTY_VERSION = "v1.6.0"; irm https://get.rumptycloud.com/install.ps1 | iex
+
+# Install to a custom directory
+$env:RUMPTY_INSTALL_DIR = "$HOME\bin"; irm https://get.rumptycloud.com/install.ps1 | iex
+```
+
+### Verify the install
 
 ```bash
 rumpty --version

@@ -10,13 +10,20 @@ Connect your GitHub account to create deployments from your repositories and get
 
 ## Connect GitHub
 
-1. Go to **Settings → GitHub**
-2. Click **Connect GitHub App**
-3. You'll be redirected to GitHub to authorise the app. You can grant access to all repositories or only selected ones
+Install the Rumpty Cloud GitHub App from the **New deployment** page:
 
-Repositories exposed to the app are visible to every workspace member who can create deployments, so prefer **Only select repositories** when installing.
+1. Go to **Compute → Deployments → New deployment**
+2. Under **How do you want to deploy?**, choose **Import from GitHub**
+3. Click **Install GitHub App**
+4. On GitHub, choose the account and the repositories Rumpty Cloud can access, then install. Prefer **Only select repositories** over all repositories
+5. If GitHub then asks you to **Authorize** Rumpty Cloud, accept. It is part of the same installation
+6. You come back to the New deployment form with your repositories listed
 
-If you haven't connected yet, the **New deployment** form also offers the connect flow inline via **Install GitHub App**.
+You can also install it from **Settings → GitHub** with **Connect GitHub App**. See [Integrations](/settings/integrations).
+
+Once the app is installed, the button reads **Manage repo access** and opens GitHub in a new tab, where you can add or remove repositories; the list refreshes when you come back. If you already connected GitHub in another workspace, the form lists that account: click **Use this account** instead of installing the app again, or **Connect another account** to use a different GitHub account.
+
+Repositories exposed to the app are visible to every workspace member who can create deployments, so share only the repositories you need.
 
 ## Create a GitHub deployment
 
