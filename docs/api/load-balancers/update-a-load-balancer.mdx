@@ -20,7 +20,12 @@ import {ApiPage, ApiMain, ApiAside, Endpoint, Param, ParamChildren, ResponseBloc
 
 Changes any create field except the name. Omitted fields keep their values.
 `health_check` fields merge onto the current health check. `vm_uids` replaces the whole
-target list. Returns `409` while the load balancer is applying another change.
+target list; VMs that were already targets keep their weight and new ones get weight 1.
+Returns `409` while the load balancer is applying another change.
+
+The combination rules are checked against the settings after the change, so turning
+sticky sessions on while `algorithm` is `least_requests`, or switching `algorithm` to
+`source_ip` while slow start is on, returns `400`.
 
 ## Authentication
 
@@ -135,6 +140,23 @@ Replaces the allow list. Send `[]` to allow everyone.
 
 </Param>
 
+<Param name={"algorithm"} type={"string"} defaultValue={"round_robin"} enumValues={["round_robin","least_requests","source_ip"]}>
+
+How each request picks a VM. `round_robin` takes turns.
+`least_requests` picks the VM with the fewest active requests. `source_ip` keeps each
+client IP on the same VM while the target set is unchanged. Sticky sessions require
+`round_robin`.
+
+</Param>
+
+<Param name={"slow_start_seconds"} type={"integer"} defaultValue={"0"} constraints={"min 0 · max 300"}>
+
+Seconds over which a VM that has just become healthy ramps up to its full share of
+traffic. `0` turns slow start off. Works with `round_robin` and `least_requests`, and not
+with sticky sessions.
+
+</Param>
+
 ## Response
 
 <ResponseBlock status={"202"}>
@@ -235,6 +257,12 @@ The VM's current status.
 
 </Param>
 
+<Param name={"weight"} type={"integer"} constraints={"min 1 · max 100"}>
+
+Relative share of traffic.
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -296,6 +324,16 @@ The VM's current status.
 </Param>
 
 <Param name={"allowed_cidrs"} type={"array of strings"}>
+
+</Param>
+
+<Param name={"algorithm"} type={"string"} enumValues={["round_robin","least_requests","source_ip"]}>
+
+</Param>
+
+<Param name={"slow_start_seconds"} type={"integer"}>
+
+`0` when slow start is off.
 
 </Param>
 
@@ -427,6 +465,12 @@ The VM's current status.
 
 </Param>
 
+<Param name={"weight"} type={"integer"} constraints={"min 1 · max 100"}>
+
+Relative share of traffic.
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -491,6 +535,16 @@ The VM's current status.
 
 </Param>
 
+<Param name={"algorithm"} type={"string"} enumValues={["round_robin","least_requests","source_ip"]}>
+
+</Param>
+
+<Param name={"slow_start_seconds"} type={"integer"}>
+
+`0` when slow start is off.
+
+</Param>
+
 <Param name={"operation_id"} type={"string"}>
 
 The latest operation on this load balancer.
@@ -523,7 +577,7 @@ Why the last change failed
 
 | Status | Meaning |
 |---|---|
-| `400` | The request was malformed or failed validation. |
+| `400` | Validation failed, for example `target_port must be between 1 and 65535`, `algorithm must be round_robin, least_requests or source_ip`, `slow_start_seconds must be between 0 and 300`, `sticky sessions pin clients with a cookie and only work with round_robin; turn sticky sessions off to use least_requests`, or `slow start works with round_robin and least_requests only`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
 | `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
 | `404` | The resource does not exist or you cannot access it. |
@@ -629,7 +683,8 @@ result = response.json()
         {
           "vm_uid": "019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90",
           "vm_name": "web-1",
-          "vm_status": "running"
+          "vm_status": "running",
+          "weight": 1
         }
       ],
       "health_check": {
@@ -647,6 +702,8 @@ result = response.json()
         "ttl_seconds": 300
       },
       "allowed_cidrs": [],
+      "algorithm": "round_robin",
+      "slow_start_seconds": 0,
       "operation_id": "019a8f70-1b2c-7d3e-8f40-5a6b7c8d9e01",
       "created_at": "2026-11-26T10:00:00Z",
       "updated_at": "2026-11-26T10:00:00Z"
@@ -682,7 +739,8 @@ result = response.json()
         {
           "vm_uid": "string",
           "vm_name": "string",
-          "vm_status": "string"
+          "vm_status": "string",
+          "weight": 0
         }
       ],
       "health_check": {
@@ -702,6 +760,8 @@ result = response.json()
       "allowed_cidrs": [
         "string"
       ],
+      "algorithm": "round_robin",
+      "slow_start_seconds": 0,
       "operation_id": "string",
       "last_failure": "string",
       "created_at": "2026-11-18T10:24:00Z",
@@ -718,7 +778,7 @@ result = response.json()
 ```json
 {
   "success": false,
-  "message": "invalid request",
+  "message": "sticky sessions pin clients with a cookie and only work with round_robin; turn sticky sessions off to use least_requests",
   "code": 400
 }
 ```

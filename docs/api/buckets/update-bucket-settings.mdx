@@ -150,6 +150,12 @@ Lifecycle state. Uploads, access keys, CORS and settings changes need `ready`.
 
 </Param>
 
+<Param name={"managed"} type={"boolean"} required>
+
+`true` for buckets RumptyCloud creates and uses itself, such as `rumpty-deploy-sources`. They are read-only for you: uploads, object deletes, settings and allowed-origin changes, creating access keys with `write` or `delete` permission, and deleting the bucket return `403`.
+
+</Param>
+
 <Param name={"public_base_url"} type={"string"} required>
 
 Base URL recorded for the bucket on the public assets host. Use each object's `public_url` or `read_url` to fetch objects, rather than building URLs from this value.
@@ -266,7 +272,7 @@ When `stored_bytes` was measured. Omitted before the first report.
 |---|---|
 | `400` | The request breaks a rule above, or is empty or malformed. Possible messages include `versioning can't be turned off once enabled; suspend it to stop keeping new versions`, `versioning can't be suspended on a bucket with object lock`, `versioning was never enabled on this bucket, so there is nothing to suspend`, `versioning must be enabled or suspended`, `noncurrent_version_expiration_days must be between 0 and 3650`, `object lock can only be turned on when a bucket is created`, `object_lock.mode must be governance or compliance`, `object_lock.days must be between 1 and 3650`, `nothing to update: send versioning, noncurrent_version_expiration_days or object_lock` and `invalid request` (malformed JSON). |
 | `401` | The API key is missing, invalid, expired or revoked. |
-| `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
+| `403` | You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and is read-only. |
 | `404` | The bucket does not exist in this workspace. |
 | `409` | The bucket is not `ready` yet. |
 
@@ -349,6 +355,7 @@ result = response.json()
     "slug": "marketing-assets",
     "status": "ready",
     "visibility": "public",
+    "managed": false,
     "public_base_url": "https://assets.rumptycloud.com/projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
     "s3_bucket_name": "assets-acme-6c7d8e",
     "key_prefix": "projects/019a1111-2222-7333-8444-555566667777/marketing-assets",

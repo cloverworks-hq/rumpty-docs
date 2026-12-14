@@ -197,7 +197,7 @@ Path of the operation's progress event stream.
 |---|---|
 | `400` | Validation failed. Possible messages: `invalid request` (malformed JSON or missing `name`), `name is required`, `unsupported permission "<value>"`, `at least one permission is required` (only blank entries were sent). |
 | `401` | The API key is missing, invalid, expired or revoked. |
-| `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
+| `403` | You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and the key asks for `write` or `delete`. Managed buckets only allow `read` and `list`. |
 | `404` | The bucket does not exist in this workspace. |
 | `409` | The bucket is not `ready`. |
 

@@ -27,6 +27,10 @@ until then. Apply them with [Deploy a deployment](/api/deployments/deploy-a-depl
 
 Requires a workspace role that can manage secrets.
 
+With `X-Rumpty-Config-Source: rumpty.toml`, a non-secret variable's key is added to the
+deployment's `config_managed_fields.env`, and replacing an existing secret with a plain
+value is refused with `409`. Deleting a variable removes its key from that list.
+
 ## Authentication
 
 Send your [API key](/api#authentication) as `Authorization: Bearer <token>`. The request is scoped to the workspace in `X-Workspace-Slug`.
@@ -44,6 +48,12 @@ The deployment's `uid`.
 <Param name={"X-Workspace-Slug"} type={"string"} required>
 
 Slug of the workspace the request acts on. You can also pass it as the `workspace_slug` query parameter.
+
+</Param>
+
+<Param name={"X-Rumpty-Config-Source"} type={"string"} enumValues={["rumpty.toml"]}>
+
+Send `rumpty.toml` when the values come from a `rumpty.toml`, so they are recorded in `config_managed_fields`. Any other value is rejected.
 
 </Param>
 
@@ -147,10 +157,11 @@ When it was last changed.
 
 | Status | Meaning |
 |---|---|
-| `400` | `invalid request` (missing `key` or `value`), `key must start with a letter or underscore and contain only letters, numbers, and underscores`, `scope must be runtime or build`, or `value is required`. |
+| `400` | `invalid request` (missing `key` or `value`), `key must start with a letter or underscore and contain only letters, numbers, and underscores`, `scope must be runtime or build`, `value is required`, or `X-Rumpty-Config-Source must be "rumpty.toml"`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
 | `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
 | `404` | The resource does not exist or you cannot access it. |
+| `409` | With `X-Rumpty-Config-Source: rumpty.toml`, the key is already a secret: `<KEY> is a secret; rumpty.toml does not change secrets`. |
 
 Errors use the [standard error format](/api#errors).
 
@@ -165,6 +176,7 @@ Errors use the [standard error format](/api#errors).
 curl -X PUT "https://api.rumptycloud.com/v1/deployments/019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f/env-vars" \
   -H "Authorization: Bearer $RUMPTY_TOKEN" \
   -H "X-Workspace-Slug: acme" \
+  -H "X-Rumpty-Config-Source: value" \
   -H "Content-Type: application/json" \
   -d '{
   "key": "STRIPE_SECRET_KEY",
@@ -182,6 +194,7 @@ const response = await fetch("https://api.rumptycloud.com/v1/deployments/019a9a1
   headers: {
     Authorization: `Bearer ${process.env.RUMPTY_TOKEN}`,
     "X-Workspace-Slug": "acme",
+    "X-Rumpty-Config-Source": "value",
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
@@ -203,7 +216,7 @@ import requests
 
 response = requests.put(
     "https://api.rumptycloud.com/v1/deployments/019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f/env-vars",
-    headers={"Authorization": f"Bearer {os.environ['RUMPTY_TOKEN']}", "X-Workspace-Slug": "acme"},
+    headers={"Authorization": f"Bearer {os.environ['RUMPTY_TOKEN']}", "X-Workspace-Slug": "acme", "X-Rumpty-Config-Source": "value"},
     json={
         "key": "STRIPE_SECRET_KEY",
         "value": "sk_live_51Hx9eXampleKey",

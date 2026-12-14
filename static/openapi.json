@@ -146,6 +146,18 @@
           "example": "5f0c9e7a-2d1b-4c3e-8f6a-9b0d1e2f3a4b"
         }
       },
+      "RumptyConfigSource": {
+        "name": "X-Rumpty-Config-Source",
+        "in": "header",
+        "required": false,
+        "description": "Send `rumpty.toml` when the values come from a `rumpty.toml`, so they are recorded in `config_managed_fields`. Any other value is rejected.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "rumpty.toml"
+          ]
+        }
+      },
       "DeploymentUid": {
         "name": "uid",
         "in": "path",
@@ -164,6 +176,16 @@
         "schema": {
           "type": "string",
           "example": "019a9a12-5c6d-7e8f-9a01-2b3c4d5e6f70"
+        }
+      },
+      "DeploymentSourceUid": {
+        "name": "source_uid",
+        "in": "path",
+        "required": true,
+        "description": "The source's `uid`, from [Register a deployment source](/api/deployments/register-a-deployment-source) or a run's `source_uid`.",
+        "schema": {
+          "type": "string",
+          "example": "019b1c20-7a8b-7c9d-8e0f-1a2b3c4d5e6f"
         }
       },
       "DeploymentEnvVarUid": {
@@ -438,6 +460,7 @@
           "joined_at",
           "auth_method",
           "has_password",
+          "github_connected",
           "billing_status",
           "two_factor_enabled",
           "signed_up_via_referral",
@@ -527,6 +550,10 @@
             "type": "boolean",
             "description": "Whether the account can sign in with a password. False for accounts created with Google that never set one."
           },
+          "github_connected": {
+            "type": "boolean",
+            "description": "Whether GitHub sign-in is connected to the account."
+          },
           "closure_requested_at": {
             "type": [
               "string",
@@ -613,7 +640,9 @@
       "AccountAlertPreferences": {
         "type": "object",
         "required": [
-          "categories"
+          "categories",
+          "low_balance_threshold_cents",
+          "low_balance_threshold_default_cents"
         ],
         "properties": {
           "categories": {
@@ -622,6 +651,24 @@
             "items": {
               "$ref": "#/components/schemas/AccountAlertPreference"
             }
+          },
+          "low_balance_threshold_cents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Your own threshold, the wallet balance in USD cents at or below which the low balance email is sent to you. `null` when you use the default.",
+            "example": 2000
+          },
+          "low_balance_threshold_default_cents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The threshold used when yours is `null`. `null` when no low balance email is sent by default.",
+            "example": 500
           }
         }
       },
@@ -725,7 +772,8 @@
             "enum": [
               "session",
               "api_key",
-              "unauthenticated"
+              "unauthenticated",
+              "system"
             ],
             "description": "How the actor authenticated."
           },
@@ -739,7 +787,7 @@
           },
           "Action": {
             "type": "string",
-            "description": "The action and its outcome, e.g. `vm.create.success` or `ssh_key.delete.failed`."
+            "description": "The action and its outcome, e.g. `vm.create.success` or `ssh_key.delete.failed`. A request\nthat was accepted and queued (HTTP 202) ends in `.requested`; for VM and database creates\na later `.success` or `.failed` entry records the result.\n"
           },
           "Severity": {
             "type": "string",
@@ -793,7 +841,7 @@
               "null"
             ],
             "additionalProperties": true,
-            "description": "Extra details, such as the request's path parameters. Invitation tokens are redacted. `null` when there are none."
+            "description": "Extra details, such as the request's path parameters. Invitation tokens are redacted. Where\navailable it also holds `plan`, `image`, `zone`, `size_gib`, `engine`, `version` and\n`operation_id`, and a failed provisioning result holds a short `reason`. `null` when there\nare none.\n"
           },
           "CreatedAt": {
             "type": "string",
@@ -1246,6 +1294,7 @@
           "uid",
           "name",
           "prefix",
+          "last_four",
           "scopes",
           "permissions",
           "created_at"
@@ -1262,6 +1311,10 @@
           "prefix": {
             "type": "string",
             "description": "First 8 characters of the token's identifier, used to recognise the key."
+          },
+          "last_four": {
+            "type": "string",
+            "description": "Last 4 characters of the token, to tell keys apart. Empty for keys created before this field was added."
           },
           "scopes": {
             "type": "array",
@@ -1321,6 +1374,7 @@
         "required": [
           "uid",
           "name",
+          "type",
           "fingerprint",
           "created_at"
         ],
@@ -1332,6 +1386,10 @@
           "name": {
             "type": "string",
             "description": "Label given to the key."
+          },
+          "type": {
+            "type": "string",
+            "description": "Key algorithm read from the public key, e.g. `ssh-ed25519`, `ssh-rsa` or `ecdsa-sha2-nistp256`. Empty if the stored key can't be parsed."
           },
           "fingerprint": {
             "type": "string",
@@ -2928,6 +2986,183 @@
           }
         }
       },
+      "DeploymentSourceGit": {
+        "type": "object",
+        "description": "Optional Git details of the uploaded folder, shown on runs built from it. Omitted when none were sent.",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Branch the folder was on. At most 255 printable characters. Becomes the run's `branch`.",
+            "example": "main"
+          },
+          "commit": {
+            "type": "string",
+            "description": "Commit the folder was at, 7 to 64 hex characters (stored lowercase). Becomes the run's `commit_sha`.",
+            "example": "3f9c2a1b7d4e5f60718293a4b5c6d7e8f9012345"
+          },
+          "dirty": {
+            "type": "boolean",
+            "description": "Whether the folder had uncommitted changes.",
+            "example": true
+          }
+        }
+      },
+      "DeploymentSource": {
+        "type": "object",
+        "required": [
+          "uid",
+          "status",
+          "sha256",
+          "size_bytes",
+          "created_at"
+        ],
+        "properties": {
+          "uid": {
+            "type": "string",
+            "description": "Unique identifier of the source. Pass it as `source_uid`.",
+            "example": "019b1c20-7a8b-7c9d-8e0f-1a2b3c4d5e6f"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready"
+            ],
+            "description": "`pending` until the upload is completed, then `ready`. Only `ready` sources can be deployed.",
+            "example": "ready"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256 of the archive.",
+            "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Size of the archive in bytes.",
+            "example": 482133
+          },
+          "deployment_uid": {
+            "type": "string",
+            "description": "Deployment the source belongs to. Omitted until a deployment uses it.",
+            "example": "019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f"
+          },
+          "git": {
+            "$ref": "#/components/schemas/DeploymentSourceGit"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the source was registered."
+          },
+          "ready_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the upload was completed. Omitted while `pending`."
+          }
+        }
+      },
+      "DeploymentSourceUpload": {
+        "type": "object",
+        "required": [
+          "url",
+          "method",
+          "headers",
+          "expires_at"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Presigned URL to upload the archive to."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "PUT"
+            ],
+            "description": "Always `PUT`."
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Headers to send with the upload, exactly as given. They are part of the signature.",
+            "example": {
+              "Content-Type": "application/gzip",
+              "x-amz-checksum-sha256": "n4bQgYhMfWWaL+qgxVrQFaO/TxsrC4Is0V1sFbDwCgg="
+            }
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When `url` stops working, 15 minutes after it was issued."
+          }
+        }
+      },
+      "DeploymentSourceDownload": {
+        "type": "object",
+        "required": [
+          "url",
+          "expires_at",
+          "size_bytes",
+          "sha256",
+          "format"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Presigned URL to `GET` the archive. Treat it as a secret until it expires."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When `url` stops working, 10 minutes after it was issued."
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Size of the archive in bytes.",
+            "example": 482133
+          },
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256 of the archive.",
+            "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "tar.gz"
+            ],
+            "description": "Archive format. Always `tar.gz`."
+          }
+        }
+      },
+      "DeploymentSourceRegistration": {
+        "type": "object",
+        "required": [
+          "source",
+          "upload"
+        ],
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/DeploymentSource"
+          },
+          "upload": {
+            "description": "Where to upload the archive. `null` when the source is already `ready`.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentSourceUpload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "DeploymentFreeQuota": {
         "type": "object",
         "required": [
@@ -3028,6 +3263,7 @@
           "branch",
           "app_type",
           "build_method",
+          "dockerfile_path",
           "port",
           "auto_deploy_enabled",
           "security_scan_enabled",
@@ -3083,18 +3319,18 @@
           },
           "cpu_limit_millis": {
             "type": "integer",
-            "description": "CPU limit per replica in millicores.",
+            "description": "CPU limit per instance in millicores.",
             "example": 1000
           },
           "memory_mib": {
             "type": "integer",
-            "description": "Memory limit per replica in MiB.",
+            "description": "Memory limit per instance in MiB.",
             "example": 512
           },
           "monthly_price_cents": {
             "type": "integer",
             "format": "int64",
-            "description": "Plan price per month per replica, in cents. Omitted for free plans."
+            "description": "Plan price per month per instance, in cents. Omitted for free plans."
           },
           "hourly_price_cents": {
             "type": "integer",
@@ -3117,8 +3353,15 @@
           },
           "repo_url": {
             "type": "string",
-            "description": "Git repository the deployment builds from. Empty for one-click app components, which run a prebuilt image.",
+            "description": "Git repository the deployment builds from. Empty for deployments built from uploaded sources and for one-click app components, which run a prebuilt image.",
             "example": "https://github.com/acme/api.git"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "archive"
+            ],
+            "description": "`archive` when the deployment builds from uploaded sources (created with `source_uid`). Omitted for Git deployments and one-click app components."
           },
           "git_provider": {
             "type": "string",
@@ -3134,7 +3377,7 @@
           },
           "branch": {
             "type": "string",
-            "description": "Branch that is built.",
+            "description": "Branch that is built. Empty for deployments built from uploaded sources unless one was set.",
             "example": "main"
           },
           "root_directory": {
@@ -3157,6 +3400,11 @@
               "image"
             ],
             "description": "How the image is built. `image` is used by one-click app components, which run a prebuilt image."
+          },
+          "dockerfile_path": {
+            "type": "string",
+            "description": "Path of the Dockerfile relative to `root_directory`, used when `build_method` is `dockerfile`. Always present; `Dockerfile` unless set.",
+            "example": "Dockerfile"
           },
           "build_command": {
             "type": "string",
@@ -3210,31 +3458,31 @@
           },
           "scale_to_zero_enabled": {
             "type": "boolean",
-            "description": "Present and `true` when the app sleeps when idle."
+            "description": "Present and `true` when the app sleeps when idle. Always on for Free plans."
           },
           "scale_to_zero_idle_minutes": {
             "type": "integer",
-            "description": "Idle minutes before the app sleeps."
+            "description": "Idle minutes before the app sleeps, from 1 to 1440 (default 5)."
           },
           "min_replicas": {
             "type": "integer",
-            "description": "Instances always running."
+            "description": "Minimum number of instances, from 1 to 5 (default 1). Omitted when unset."
           },
           "max_replicas": {
             "type": "integer",
-            "description": "Autoscaling upper bound."
+            "description": "Maximum number of instances, from 1 to 5 (default 1). Each running instance is billed at the plan rate. Omitted when unset."
           },
           "target_request_rate": {
             "type": "integer",
-            "description": "Requests per second per replica before scaling out."
+            "description": "Requests per second per instance, from 1 to 10000 (default 100), above which another instance is added. Omitted when unset."
           },
           "current_replicas": {
             "type": "integer",
-            "description": "Replicas the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now."
+            "description": "Instances the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now."
           },
           "running_replicas": {
             "type": "integer",
-            "description": "Replicas serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`."
+            "description": "Instances serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`."
           },
           "app_uid": {
             "type": "string",
@@ -3289,6 +3537,40 @@
           },
           "crashloop": {
             "$ref": "#/components/schemas/DeploymentCrashloop"
+          },
+          "config_managed_fields": {
+            "$ref": "#/components/schemas/DeploymentConfigManagedFields"
+          }
+        }
+      },
+      "DeploymentConfigManagedFields": {
+        "type": "object",
+        "description": "What `rumpty.toml` set on its last apply: on each Git deploy (push, manual deploy or\nredeploy) of a GitHub App deployment, or through requests sent with\n`X-Rumpty-Config-Source: rumpty.toml`. The console shows these as set in the file.\nBoth lists are cleared by the next Git deploy once the repository has no `rumpty.toml`.\n",
+        "required": [
+          "settings",
+          "env"
+        ],
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Setting names, as used by [Update a deployment](/api/deployments/update-a-deployment).",
+            "example": [
+              "port",
+              "start_command"
+            ]
+          },
+          "env": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Keys of plain environment variables managed by the file. A key removed from `[env]` is deleted on the next Git deploy; secrets and other variables are never touched.",
+            "example": [
+              "NODE_ENV"
+            ]
           }
         }
       },
@@ -3422,6 +3704,10 @@
           "commit_message": {
             "type": "string",
             "description": "Commit message or label."
+          },
+          "source_uid": {
+            "type": "string",
+            "description": "Uploaded source the run built (or, for a rollout without a build, the source of the image it reuses). Omitted for Git runs."
           },
           "trigger_actor": {
             "type": "string",
@@ -5997,6 +6283,7 @@
           "slug",
           "status",
           "visibility",
+          "managed",
           "public_base_url",
           "s3_bucket_name",
           "created_at",
@@ -6042,6 +6329,11 @@
             ],
             "description": "`public` objects are served from their public URL. `private` objects need a signed read URL.",
             "example": "public"
+          },
+          "managed": {
+            "type": "boolean",
+            "description": "`true` for buckets RumptyCloud creates and uses itself, such as `rumpty-deploy-sources`. They are read-only for you: uploads, object deletes, settings and allowed-origin changes, creating access keys with `write` or `delete` permission, and deleting the bucket return `403`.",
+            "example": false
           },
           "public_base_url": {
             "type": "string",
@@ -6962,6 +7254,30 @@
           }
         }
       },
+      "LoadBalancerAlgorithm": {
+        "type": "string",
+        "enum": [
+          "round_robin",
+          "least_requests",
+          "source_ip"
+        ],
+        "default": "round_robin",
+        "description": "How each request picks a VM. `round_robin` takes turns.\n`least_requests` picks the VM with the fewest active requests. `source_ip` keeps each\nclient IP on the same VM while the target set is unchanged. Sticky sessions require\n`round_robin`.\n"
+      },
+      "LoadBalancerSlowStartSeconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 300,
+        "default": 0,
+        "description": "Seconds over which a VM that has just become healthy ramps up to its full share of\ntraffic. `0` turns slow start off. Works with `round_robin` and `least_requests`, and not\nwith sticky sessions.\n"
+      },
+      "LoadBalancerTargetWeight": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 1,
+        "description": "Relative share of traffic. A VM with weight 3 gets about three times the requests of a VM with weight 1."
+      },
       "LoadBalancerHealthCheckInput": {
         "type": "object",
         "description": "Active health check settings. Omitted fields keep their current or default values.",
@@ -7062,6 +7378,12 @@
                 "vm_status": {
                   "type": "string",
                   "description": "The VM's current status."
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100,
+                  "description": "Relative share of traffic."
                 }
               }
             }
@@ -7115,6 +7437,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "round_robin",
+              "least_requests",
+              "source_ip"
+            ]
+          },
+          "slow_start_seconds": {
+            "type": "integer",
+            "description": "`0` when slow start is off."
           },
           "operation_id": {
             "type": "string",
@@ -8812,6 +9146,7 @@
                   "branch": "main",
                   "app_type": "service",
                   "build_method": "railpack",
+                  "dockerfile_path": "Dockerfile",
                   "port": 3000,
                   "auto_deploy_enabled": true,
                   "security_scan_enabled": true,
@@ -9295,7 +9630,8 @@
                     {
                       "vm_uid": "019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90",
                       "vm_name": "web-1",
-                      "vm_status": "running"
+                      "vm_status": "running",
+                      "weight": 1
                     }
                   ],
                   "health_check": {
@@ -9313,6 +9649,8 @@
                     "ttl_seconds": 300
                   },
                   "allowed_cidrs": [],
+                  "algorithm": "round_robin",
+                  "slow_start_seconds": 0,
                   "operation_id": "019a8f70-1b2c-7d3e-8f40-5a6b7c8d9e01",
                   "created_at": "2026-11-26T10:00:00Z",
                   "updated_at": "2026-11-26T10:00:00Z"
@@ -9480,7 +9818,7 @@
     {
       "name": "Deployments",
       "x-slug": "deployments",
-      "description": "Deployments build and run your application from a Git repository. Point a deployment at a\nrepository and branch, pick a plan, and RumptyCloud builds a container image (with Railpack or\nyour Dockerfile), runs it, and serves it over HTTPS on a `rumptycloud.app` hostname. You can\nadd custom domains, environment variables, a persistent volume, scale-to-zero and\nautoscaling.\n\nEvery build or rollout is a **run**. Runs keep their build logs and, while the image is\nretained, can be redeployed later to roll back.\n\nBuilds, rollouts, restarts, plan changes and deletion are asynchronous. They return\n`202 Accepted` with an `operation_id`. Poll [Get an operation](/api/operations/get-an-operation)\nto follow one.\n\nSend an optional `X-Idempotency` header to make retries safe. The key is looked up before\nanything else is checked, so a retry gets the original result even if the first request\nalready changed the deployment (for example, deleted it). If the key was already used for\nthe same action, the original operation is returned with `200 OK`, `is_replay: true` and\nan `X-Idempotency-Replay: true` header, and nothing new is queued. If the original\noperation has finished, `is_completed` is `true` and `X-Idempotency-Completed: true` is\nset. Reusing a key for a different action or a different deployment returns `409` with\n`action: idempotency_key_reused`. Keys are scoped to the workspace owner's account and\nthe workspace. Requests that queue no operation (create without `deploy_now`, a plan\nchange with nothing live) do not record the key, so repeating one runs it again.\n\nIf the account is suspended for non-payment, live apps are paused (`status: paused`) and\nbuilds, rollouts, restarts, environment applies and plan changes are rejected with `402`\nand `action: past_due` (as they are while the account is past due). Git pushes no longer\ntrigger auto-deploys and pull requests no longer get previews. Once the\naccount is active again, apps that suspension paused are resumed automatically within\nabout a minute.\n"
+      "description": "Deployments build and run your application from a Git repository or from an uploaded source\narchive. Point a deployment at a repository and branch (or upload a folder), pick a plan, and\nRumptyCloud builds a container image (with Railpack or your Dockerfile), runs it, and serves\nit over HTTPS on a `rumptycloud.app` hostname. You can add custom domains, environment\nvariables, a persistent volume, scale-to-zero and autoscaling.\n\nTo deploy a folder without Git, upload it as a `.tar.gz` source: see\n[Register a deployment source](/api/deployments/register-a-deployment-source).\n\nEach running instance is billed at the plan rate. `min_replicas` and `max_replicas` set how\nmany instances run (up to 5).\n\nEvery build or rollout is a **run**. Runs keep their build logs and, while the image is\nretained, can be redeployed later to roll back.\n\nBuilds, rollouts, restarts, plan changes and deletion are asynchronous. They return\n`202 Accepted` with an `operation_id`. Poll [Get an operation](/api/operations/get-an-operation)\nto follow one.\n\nSend an optional `X-Idempotency` header to make retries safe. The key is looked up before\nanything else is checked, so a retry gets the original result even if the first request\nalready changed the deployment (for example, deleted it). If the key was already used for\nthe same action, the original operation is returned with `200 OK`, `is_replay: true` and\nan `X-Idempotency-Replay: true` header, and nothing new is queued. If the original\noperation has finished, `is_completed` is `true` and `X-Idempotency-Completed: true` is\nset. Reusing a key for a different action or a different deployment returns `409` with\n`action: idempotency_key_reused`. Keys are scoped to the workspace owner's account and\nthe workspace. Requests that queue no operation (create without `deploy_now`, a plan\nchange with nothing live) do not record the key, so repeating one runs it again.\n\nIf the account is suspended for non-payment, live apps are paused (`status: paused`) and\nbuilds, rollouts, restarts, environment applies and plan changes are rejected with `402`\nand `action: past_due` (as they are while the account is past due). Git pushes no longer\ntrigger auto-deploys and pull requests no longer get previews. Once the\naccount is active again, apps that suspension paused are resumed automatically within\nabout a minute.\n"
     },
     {
       "name": "Apps",
@@ -9505,7 +9843,7 @@
     {
       "name": "Buckets",
       "x-slug": "buckets",
-      "description": "S3-compatible object storage buckets for files such as images, documents and video. A bucket\nis either `public` (objects are served from a public URL) or `private` (objects are read\nthrough short-lived signed URLs).\n\nCreating and deleting a bucket is asynchronous. The request returns `202 Accepted` with an\n`operation_id`. Poll [Get an operation](/api/operations/get-an-operation) to follow it.\n\nTo upload a file, use three steps:\n\n1. [Create an upload](/api/buckets/create-an-upload) to get a presigned `upload_url`.\n2. `PUT` the file's bytes to that URL with the returned headers.\n3. [Complete an upload](/api/buckets/complete-an-upload) to mark the object ready.\n\nFor direct S3 access from your own tools, create a\n[bucket access key](/api/buckets/create-a-bucket-access-key).\n\nThe first 10 GiB of file storage per account is free. Uploads that would go over the free\nallowance are rejected while billing for storage is not enabled.\n"
+      "description": "S3-compatible object storage buckets for files such as images, documents and video. A bucket\nis either `public` (objects are served from a public URL) or `private` (objects are read\nthrough short-lived signed URLs).\n\nCreating and deleting a bucket is asynchronous. The request returns `202 Accepted` with an\n`operation_id`. Poll [Get an operation](/api/operations/get-an-operation) to follow it.\n\nTo upload a file, use three steps:\n\n1. [Create an upload](/api/buckets/create-an-upload) to get a presigned `upload_url`.\n2. `PUT` the file's bytes to that URL with the returned headers.\n3. [Complete an upload](/api/buckets/complete-an-upload) to mark the object ready.\n\nFor direct S3 access from your own tools, create a\n[bucket access key](/api/buckets/create-a-bucket-access-key).\n\nBuckets with `managed: true` are created and used by RumptyCloud, for example\n`rumpty-deploy-sources`, which holds\n[uploaded deployment sources](/api/deployments/register-a-deployment-source). You can list\nand read their objects, and create access keys with only `read` and `list`. Uploads, object\ndeletes, settings and allowed-origin changes, creating access keys with `write` or `delete`\npermission, and deleting the bucket return `403` with\n`this bucket is managed by Rumpty and can't be changed; it is read-only`. You cannot create a bucket\nwhose slug is `rumpty-deploy-sources`.\n\nThe first 10 GiB of file storage per account is free. Uploads that would go over the free\nallowance are rejected while billing for storage is not enabled.\n"
     },
     {
       "name": "Firewall Policies",
@@ -9515,7 +9853,7 @@
     {
       "name": "Load Balancers",
       "x-slug": "load-balancers",
-      "description": "A load balancer puts 1 to 10 of your VMs behind one HTTPS address,\n`https://<name>-<id>.<domain>`. Requests are spread across the VMs that pass the health\ncheck, round robin by default or pinned to one VM with a cookie when sticky sessions are on.\nHTTP and gRPC backends are supported. You can limit which client IPs may connect with\n`allowed_cidrs`.\n\nTargets must be your VMs in the same workspace. A workspace can have up to 10\nload balancers. Each one costs a flat $2 per month, billed hourly from creation until you\ndelete it. Billing pauses while the account is suspended for non-payment.\n\nEvery change is asynchronous. It returns `202 Accepted` with an `operation_id` and the load\nbalancer moves to `pending` until the change is live, then `ready` (or `failed` with\n`last_failure`). See [Get an operation](/api/operations/get-an-operation). While a change is\n`pending`, other changes return `409`. Deleting is always accepted: billing stops at once, and the\nrouting is removed as soon as the in-flight change finishes. Deleting a VM removes it\nfrom every load balancer automatically.\n"
+      "description": "A load balancer puts 1 to 10 of your VMs behind one HTTPS address,\n`https://<name>-<id>.<domain>`. Requests are spread across the VMs that pass the health\ncheck, round robin by default, to the VM with the fewest active requests (`least_requests`),\nby client IP (`source_ip`), or pinned to one VM with a cookie when sticky sessions are on.\nTargets can be weighted to send some VMs more traffic, and slow start ramps traffic up\ngradually to a VM that has just become healthy.\nHTTP and gRPC backends are supported. You can limit which client IPs may connect with\n`allowed_cidrs`.\n\nTargets must be your VMs in the same workspace. A workspace can have up to 10\nload balancers. Each one costs a flat $2 per month, billed hourly from creation until you\ndelete it. Billing pauses while the account is suspended for non-payment.\n\nEvery change is asynchronous. It returns `202 Accepted` with an `operation_id` and the load\nbalancer moves to `pending` until the change is live, then `ready` (or `failed` with\n`last_failure`). See [Get an operation](/api/operations/get-an-operation). While a change is\n`pending`, other changes return `409`. Deleting is always accepted: billing stops at once, and the\nrouting is removed as soon as the in-flight change finishes. Deleting a VM removes it\nfrom every load balancer automatically.\n"
     },
     {
       "name": "Billing",
@@ -9808,7 +10146,7 @@
         "operationId": "getAlertPreferences",
         "summary": "Get your email alert preferences",
         "x-slug": "get-your-email-alert-preferences",
-        "description": "Lists the email categories you can switch on or off, each with a stable `key`, a label and\ndescription to show, and whether it is on. Every category is on until you switch it off.\nThe list is in display order and may grow; show whatever it returns.\n\nThese preferences belong to you, not to a workspace. Some email is always sent and is not in\nthe list: email verification, password reset, sign-in codes, workspace invitations, support\nreplies, billing past due, suspension and deletion warnings, account closure and trial VM\nexpiry.\n\nEach optional email also carries a link (and a `List-Unsubscribe` header) that switches off\njust its own category without signing in.\n",
+        "description": "Lists the email categories you can switch on or off, each with a stable `key`, a label and\ndescription to show, and whether it is on. Every category is on until you switch it off.\nThe list is in display order and may grow; show whatever it returns.\n\nThese preferences belong to you, not to a workspace. Some email is always sent and is not in\nthe list: email verification, password reset, sign-in codes, workspace invitations, support\nreplies, billing past due, suspension and deletion warnings, account closure and trial VM\nexpiry.\n\nEach optional email also carries a link (and a `List-Unsubscribe` header) that switches off\njust its own category without signing in.\n\n`low_balance_threshold_cents` is the wallet balance, in USD cents like the wallet's\n`balance_cents`, at or below which the low balance email is sent after a billing cycle is\npaid from the wallet. It is `null` until you set your own, and\n`low_balance_threshold_default_cents` applies. A `null` default means the low balance email\nis only sent to people who set their own threshold.\n",
         "tags": [
           "Account"
         ],
@@ -9879,7 +10217,9 @@
                         "description": "Notes from the founder and campaign credit announcements.",
                         "enabled": false
                       }
-                    ]
+                    ],
+                    "low_balance_threshold_cents": 2000,
+                    "low_balance_threshold_default_cents": 500
                   }
                 }
               }
@@ -9898,7 +10238,7 @@
         "operationId": "updateAlertPreferences",
         "summary": "Update your email alert preferences",
         "x-slug": "update-your-email-alert-preferences",
-        "description": "Switches email categories on or off. Send the categories to change under `categories`, keyed\nby `key` from [Get your email alert preferences](/api/account/get-your-email-alert-preferences);\ncategories you leave out are unchanged. The change applies to the next email sent.\n\nThe request is all or nothing: if any key is unknown or names email that is always sent, or\nany value is not `true` or `false`, nothing is changed. The change is recorded in your audit\nlog.\n\nSession-only: personal API keys get `403 API keys cannot perform this action`, so a leaked\nkey cannot switch off sign-in alerts.\n\nReturns the full list, the same shape as the GET.\n",
+        "description": "Switches email categories on or off and sets the low balance threshold. Send the categories\nto change under `categories`, keyed by `key` from\n[Get your email alert preferences](/api/account/get-your-email-alert-preferences);\ncategories you leave out are unchanged. Send `low_balance_threshold_cents` to change when\nthe low balance email is sent, or `null` to go back to the default; leave it out to keep\nit. Send at least one of the two. The change applies to the next email sent.\n\nThe request is all or nothing: if any key is unknown or names email that is always sent, any\nvalue is not `true` or `false`, or the threshold is out of range, nothing is changed. The\nchange is recorded in your audit log.\n\nSession-only: personal API keys get `403 API keys cannot perform this action`, so a leaked\nkey cannot switch off sign-in alerts.\n\nReturns the full list, the same shape as the GET.\n",
         "tags": [
           "Account"
         ],
@@ -9908,16 +10248,23 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "categories"
-                ],
                 "properties": {
                   "categories": {
                     "type": "object",
-                    "description": "Category key to `true` (on) or `false` (off). At least one entry.",
+                    "description": "Category key to `true` (on) or `false` (off).",
                     "additionalProperties": {
                       "type": "boolean"
                     }
+                  },
+                  "low_balance_threshold_cents": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "minimum": 0,
+                    "maximum": 1000000,
+                    "description": "Wallet balance in USD cents at or below which the low balance email is sent. `null` returns to the default."
                   }
                 }
               },
@@ -9925,7 +10272,8 @@
                 "categories": {
                   "sign_in_alerts": false,
                   "product_news": false
-                }
+                },
+                "low_balance_threshold_cents": 2000
               }
             }
           }
@@ -9997,14 +10345,16 @@
                         "description": "Notes from the founder and campaign credit announcements.",
                         "enabled": false
                       }
-                    ]
+                    ],
+                    "low_balance_threshold_cents": 2000,
+                    "low_balance_threshold_default_cents": 500
                   }
                 }
               }
             }
           },
           "400": {
-            "description": "Nothing was changed: `invalid request` (malformed JSON or a value that is not a boolean), `categories is required`, `unknown alert category: <key>` (also returned for email that is always sent), or `<key> must be true or false`.",
+            "description": "Nothing was changed: `invalid request` (malformed JSON, a category value that is not a boolean or a threshold that is not an integer), `categories or low_balance_threshold_cents is required`, `unknown alert category: <key>` (also returned for email that is always sent), `<key> must be true or false`, or `low_balance_threshold_cents must be between 0 and 1000000`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10200,7 +10550,7 @@
             "name": "action",
             "in": "query",
             "required": false,
-            "description": "Filter by action. A value ending in `.success` or `.failed` matches exactly. Any other\nvalue matches every outcome of that action, so `vm.create` matches `vm.create.success`\nand `vm.create.failed`.\n",
+            "description": "Filter by action. A value ending in `.success`, `.failed` or `.requested` matches exactly.\nAny other value matches every outcome of that action, so `vm.create` matches\n`vm.create.requested`, `vm.create.success` and `vm.create.failed`.\n",
             "schema": {
               "type": "string",
               "example": "vm.create"
@@ -10383,7 +10733,7 @@
                       "Actor": "3f9a1c2e",
                       "ActorType": "api_key",
                       "Status": "successful",
-                      "Action": "vm.create.success",
+                      "Action": "vm.create.requested",
                       "Severity": "info",
                       "ResourceName": "web-1",
                       "ResourceUID": "019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90",
@@ -10392,7 +10742,12 @@
                       "IPAddress": "203.0.113.24",
                       "UserAgent": "rumpty-cli/1.4.0",
                       "StatusCode": 202,
-                      "Metadata": {},
+                      "Metadata": {
+                        "plan": "micro",
+                        "image": "ubuntu-24-04",
+                        "zone": "olas-closet",
+                        "operation_id": "019a8f2c-7e0f-7c11-a2b3-c4d5e6f7a8b9"
+                      },
                       "CreatedAt": "2026-11-18T10:24:00Z"
                     }
                   ],
@@ -10443,6 +10798,136 @@
           "400",
           "401",
           "403"
+        ]
+      }
+    },
+    "/v1/audit-logs/{uid}": {
+      "get": {
+        "operationId": "getAuditLog",
+        "summary": "Get an audit log entry",
+        "x-slug": "get-an-audit-log-entry",
+        "description": "Returns one audit log entry. It follows the same rules as listing: without `workspace_slug`\nyou can read only your own entries; with it you can read any entry in that workspace's trail\nif you have the owner or admin role. Other list filters are ignored.\n",
+        "tags": [
+          "Account"
+        ],
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "description": "UID of the entry.",
+            "schema": {
+              "type": "string",
+              "example": "019a8f2c-7e10-7a21-b3c4-d5e6f7a8b9c0"
+            }
+          },
+          {
+            "name": "workspace_slug",
+            "in": "query",
+            "required": false,
+            "description": "Slug of the workspace whose trail holds the entry. Requires the owner or admin role in that workspace. Omit it to read your own activity.",
+            "schema": {
+              "type": "string",
+              "example": "acme"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "description": "`true` when the request succeeded.",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "Always `ok`.",
+                      "example": "ok"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AccountAuditLog"
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "message": "ok",
+                  "data": {
+                    "UID": "019a8f2c-7e10-7a21-b3c4-d5e6f7a8b9c0",
+                    "UserUID": "0199c4d1-2a3b-7c4d-8e5f-6a7b8c9d0e1f",
+                    "WorkspaceUID": "0199c4d2-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+                    "Description": "Failed to create web-1: there wasn't enough capacity available. Please try again shortly",
+                    "Actor": "system",
+                    "ActorType": "system",
+                    "Status": "failed",
+                    "Action": "vm.create.failed",
+                    "Severity": "error",
+                    "ResourceName": "web-1",
+                    "ResourceUID": "019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90",
+                    "Category": "compute",
+                    "ResourceType": "vm",
+                    "IPAddress": "",
+                    "UserAgent": "",
+                    "StatusCode": 0,
+                    "Metadata": {
+                      "operation_id": "019a8f2c-7e0f-7c11-a2b3-c4d5e6f7a8b9",
+                      "source": "provisioning_result",
+                      "reason": "there wasn't enough capacity available. Please try again shortly"
+                    },
+                    "CreatedAt": "2026-11-18T10:26:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "The workspace in `workspace_slug` does not exist or you are not a member (`workspace not found or access denied`), or your role cannot read its audit log (`you do not have permission to view this workspace's audit log`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "you do not have permission to view this workspace's audit log"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No entry with this UID is visible to you (`audit log entry not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "audit log entry not found"
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403",
+          "404"
         ]
       }
     },
@@ -12614,6 +13099,7 @@
                     "uid": "7c1e2f9a-4b3d-4e8f-9a1b-2c3d4e5f6a7b",
                     "name": "CI deploy",
                     "prefix": "3f9a1c2e",
+                    "last_four": "5d4e",
                     "scopes": [
                       "cli"
                     ],
@@ -12661,7 +13147,7 @@
         "operationId": "listApiKeys",
         "summary": "List API keys",
         "x-slug": "list-api-keys",
-        "description": "Returns your active API keys. Secret tokens are never returned, only the `prefix` that identifies each key.",
+        "description": "Returns your active API keys. Secret tokens are never returned, only the `prefix` that identifies each key and the `last_four` characters of the token.",
         "tags": [
           "API Keys"
         ],
@@ -12696,6 +13182,7 @@
                       "uid": "7c1e2f9a-4b3d-4e8f-9a1b-2c3d4e5f6a7b",
                       "name": "CI deploy",
                       "prefix": "3f9a1c2e",
+                      "last_four": "5d4e",
                       "scopes": [
                         "cli"
                       ],
@@ -12845,6 +13332,7 @@
                   "data": {
                     "uid": "019a7b10-2c3d-7e4f-8a9b-0c1d2e3f4a5b",
                     "name": "laptop",
+                    "type": "ssh-ed25519",
                     "fingerprint": "SHA256:q3Jk9m2c6yVt1bW8xZ0pLr4sN7uE5aH2gD1fK8jQ0oM",
                     "created_at": "2026-11-18T10:24:00Z"
                   }
@@ -12924,12 +13412,14 @@
                     {
                       "uid": "019a7b10-2c3d-7e4f-8a9b-0c1d2e3f4a5b",
                       "name": "laptop",
+                      "type": "ssh-ed25519",
                       "fingerprint": "SHA256:q3Jk9m2c6yVt1bW8xZ0pLr4sN7uE5aH2gD1fK8jQ0oM",
                       "created_at": "2026-11-18T10:24:00Z"
                     },
                     {
                       "uid": "0199f3a0-6b7c-7d8e-9f0a-1b2c3d4e5f60",
                       "name": "ci-runner",
+                      "type": "ssh-rsa",
                       "fingerprint": "SHA256:Zx8nP1qL4vR7tY0wB3eH6kM9cF2jS5uA8dG1oN4iT7E",
                       "created_at": "2026-09-21T16:40:12Z"
                     }
@@ -17415,7 +17905,7 @@
         "operationId": "createDeployment",
         "summary": "Create a deployment",
         "x-slug": "create-a-deployment",
-        "description": "Creates a deployment from a Git repository.\n\n- With `deploy_now: true`, the first build is queued straight away. The response is\n  `202 Accepted` with an `operation_id` and the new `run`. Follow it with\n  [Get an operation](/api/operations/get-an-operation) or\n  [Get a deployment run](/api/deployments/get-a-deployment-run).\n- Otherwise the deployment is only saved and the response is `201 Created` without an\n  `operation_id`. Start the first build later with\n  [Deploy a deployment](/api/deployments/deploy-a-deployment).\n\nThings to know:\n\n- You must accept the acceptable use policy first. Until then this endpoint returns `428`\n  with `action: accept_acceptable_use_policy`.\n- The deployment gets a unique HTTPS hostname on the platform domain, shown in `public_url`\n  and `default_public_url`. The slug is derived from `name`; if it is taken in the\n  workspace, a short suffix is added.\n- Private repositories need the RumptyCloud GitHub App. Send `git_provider: github_app`\n  and `git_repo_full_name`. If GitHub is not connected, a `deploy_now` request fails with\n  `Connect GitHub before deploying this repository.`\n- For GitHub App repositories, a non-empty `root_directory` is checked against the branch\n  and rejected if the folder does not exist.\n- On a Free plan (`free_allowance_count` above `0`), scale-to-zero is forced on, the app\n  runs a single replica, and the account's Free allowance must not be used up.\n- A persistent volume pins the app to one replica. Preview apps need `git_provider` and no\n  volume; otherwise `preview_apps_enabled` is silently turned off.\n- `env_vars` are stored encrypted and are available both at build time and at runtime.\n  `build_env` values are only passed to this first build and are not stored.\n- `X-Idempotency` only deduplicates creates with `deploy_now: true`, where the key is\n  stored on the build operation. The same key with a different `name` returns `409`\n  (`action: idempotency_key_reused`). Without `deploy_now` nothing records the key, so a\n  retry creates a second deployment (with a suffixed slug).\n",
+        "description": "Creates a deployment from a Git repository (`repo_url`) or from an uploaded source\narchive (`source_uid`). Send exactly one of the two.\n\n- With `deploy_now: true`, the first build is queued straight away. The response is\n  `202 Accepted` with an `operation_id` and the new `run`. Follow it with\n  [Get an operation](/api/operations/get-an-operation) or\n  [Get a deployment run](/api/deployments/get-a-deployment-run).\n- Otherwise the deployment is only saved and the response is `201 Created` without an\n  `operation_id`. Start the first build later with\n  [Deploy a deployment](/api/deployments/deploy-a-deployment).\n\nThings to know:\n\n- You must accept the acceptable use policy first. Until then this endpoint returns `428`\n  with `action: accept_acceptable_use_policy`.\n- The deployment gets a unique HTTPS hostname on the platform domain, shown in `public_url`\n  and `default_public_url`. The slug is derived from `name`; if it is taken in the\n  workspace, a short suffix is added.\n- Private repositories need the RumptyCloud GitHub App. Send `git_provider: github_app`\n  and `git_repo_full_name`. If GitHub is not connected, a `deploy_now` request fails with\n  `Connect GitHub before deploying this repository.`\n- For GitHub App repositories, a non-empty `root_directory` is checked against the branch\n  and rejected if the folder does not exist.\n- A `source_uid` must name a source in this workspace that is `ready` (see\n  [Complete a deployment source](/api/deployments/complete-a-deployment-source)) and not\n  used by another deployment. The new deployment builds from that archive. Runs take their\n  `branch` from the source's `git.branch`, so `branch` here is informational only.\n  `auto_deploy_enabled` is always `false`, and\n  `git_provider` and `git_repo_full_name` are rejected. `source_type` is `archive`.\n- On a Free plan (`free_allowance_count` above `0`), the app always sleeps when idle and\n  runs one instance (`scale_to_zero_enabled` is turned on even if you send `false`), and\n  the account's Free allowance must not be used up.\n- A persistent volume pins the app to one instance. Preview apps need `git_provider` and no\n  volume; otherwise `preview_apps_enabled` is silently turned off.\n- Each running instance is billed at the plan rate.\n- `env_vars` are stored encrypted and are available both at build time and at runtime.\n  `build_env` values are only passed to this first build and are not stored.\n- `X-Idempotency` only deduplicates creates with `deploy_now: true`, where the key is\n  stored on the build operation. The same key with a different `name` returns `409`\n  (`action: idempotency_key_reused`). Without `deploy_now` nothing records the key, so a\n  retry creates a second deployment (with a suffixed slug).\n",
         "tags": [
           "Deployments"
         ],
@@ -17435,8 +17925,7 @@
                 "type": "object",
                 "required": [
                   "name",
-                  "plan_slug",
-                  "repo_url"
+                  "plan_slug"
                 ],
                 "properties": {
                   "name": {
@@ -17451,8 +17940,13 @@
                   },
                   "repo_url": {
                     "type": "string",
-                    "description": "Git repository to build. Accepts `https://`, `http://`, `git://` and `ssh://git@`\nURLs, or the `git@host:owner/repo.git` form. The path must look like\n`/owner/repo`.\n",
+                    "description": "Git repository to build. Accepts `https://`, `http://`, `git://` and `ssh://git@`\nURLs, or the `git@host:owner/repo.git` form. The path must look like\n`/owner/repo`. Required unless you send `source_uid`.\n",
                     "example": "https://github.com/acme/api.git"
+                  },
+                  "source_uid": {
+                    "type": "string",
+                    "description": "UID of a `ready` uploaded source to build instead of a Git repository. Required unless you send `repo_url`. See [Register a deployment source](/api/deployments/register-a-deployment-source).",
+                    "example": "019b1c20-7a8b-7c9d-8e0f-1a2b3c4d5e6f"
                   },
                   "git_provider": {
                     "type": "string",
@@ -17496,10 +17990,18 @@
                     "type": "string",
                     "enum": [
                       "railpack",
+                      "auto",
                       "dockerfile"
                     ],
                     "default": "railpack",
-                    "description": "How to build the image. `railpack` detects the language and builds automatically. `dockerfile` uses the repository's Dockerfile."
+                    "description": "How to build the image. `railpack` detects the language and builds automatically; `auto` is accepted as the same thing and stored as `railpack`. `dockerfile` builds with the Dockerfile at `dockerfile_path`."
+                  },
+                  "dockerfile_path": {
+                    "type": "string",
+                    "default": "Dockerfile",
+                    "maxLength": 255,
+                    "description": "Path of the Dockerfile, relative to `root_directory`. Used when `build_method` is `dockerfile`. Must be a relative path inside the root directory (no leading `/`, no `..`, no `\\\\`). Empty means `Dockerfile`.",
+                    "example": "docker/api.Dockerfile"
                   },
                   "build_command": {
                     "type": "string",
@@ -17575,35 +18077,35 @@
                   "scale_to_zero_enabled": {
                     "type": "boolean",
                     "default": false,
-                    "description": "Let the app sleep after `scale_to_zero_idle_minutes` without traffic. It wakes on the next request. Always on for Free plans."
+                    "description": "Let the app sleep after `scale_to_zero_idle_minutes` without traffic. It wakes on the next request. Always on for Free plans, even if you send `false`."
                   },
                   "scale_to_zero_idle_minutes": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 1440,
                     "default": 5,
-                    "description": "Idle minutes before the app sleeps. `0` means the default of 5."
+                    "description": "Idle minutes before the app sleeps, from 1 to 1440. `0` means 5. Only checked when scale-to-zero is on."
                   },
                   "min_replicas": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
                     "default": 1,
-                    "description": "Instances that are always running. Must be `1` when scale-to-zero is on. `0` means the default."
+                    "description": "Minimum number of instances, from 1 to 5. Must not exceed `max_replicas`, and must be `1` when scale-to-zero is on. `0` means 1."
                   },
                   "max_replicas": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
                     "default": 1,
-                    "description": "Upper bound for autoscaling. Must be at least `min_replicas`, and `1` with a volume or on a Free plan. Each running replica is billed at the plan rate. `0` means the default."
+                    "description": "Maximum number of instances, from 1 to 5. Must be `1` with a persistent volume or on a Free plan. Each running instance is billed at the plan rate. `0` means 1."
                   },
                   "target_request_rate": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 10000,
                     "default": 100,
-                    "description": "Requests per second per replica above which a replica is added. `0` means the default."
+                    "description": "Requests per second per instance, from 1 to 10000, above which another instance is added (up to `max_replicas`). `0` means 100."
                   }
                 }
               },
@@ -17670,6 +18172,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "health_check_path": "/",
                       "port": 8080,
                       "auto_deploy_enabled": false,
@@ -17732,6 +18235,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "health_check_path": "/healthz",
                       "port": 3000,
                       "auto_deploy_enabled": true,
@@ -17764,7 +18268,7 @@
             }
           },
           "400": {
-            "description": "Validation failed. Possible messages include: `invalid request` (malformed JSON, or\n`name`, `plan_slug` or `repo_url` missing), `name is required`,\n`repo_url must be a valid git repository URL`, `repo_url must point to a git repository`,\n`unsupported git provider`, `git_repo_full_name is required`,\n`git_repo_full_name must look like owner/repository`, `root_directory must be relative`,\n`app_type must be service or static`, `invalid build method`,\n`health_check_path must start with /`, `volume size must be between 1 and 512 GiB`,\n`invalid deployment plan`, `deployment plan is not available`,\n`max_replicas must be between 1 and 5`,\n`deployments with a persistent volume cannot scale beyond 1 replica`,\n`the Free plan runs a single instance; switch to a paid plan to scale out`,\nthe Free app limit message, `duplicate environment variable <KEY>`,\n`environment variable value is required`, a root directory not found on the branch, and\n`Connect GitHub before deploying this repository.`\n",
+            "description": "Validation failed. Possible messages include: `invalid request` (malformed JSON, or\n`name` or `plan_slug` missing), `name is required`,\n`repo_url or source_uid is required`, `send either repo_url or source_uid, not both`,\n`git_provider and git_repo_full_name only apply to repo_url deployments`,\n`repo_url must be a valid git repository URL`, `repo_url must point to a git repository`,\n`unsupported git provider`, `git_repo_full_name is required`,\n`git_repo_full_name must look like owner/repository`, `root_directory must be relative`,\n`app_type must be service or static`, `invalid build method`,\n`health_check_path must start with /`, `volume size must be between 1 and 512 GiB`,\n`invalid deployment plan`, `deployment plan is not available`,\n`min_replicas must be between 1 and 5`, `max_replicas must be between 1 and 5`,\n`min_replicas cannot exceed max_replicas`,\n`deployments with a persistent volume cannot scale beyond 1 replica`,\n`scale to zero requires min_replicas of 1: ...`,\n`scale_to_zero_idle_minutes must be between 1 and 1440`,\n`target_request_rate must be between 1 and 10000`,\n`the Free plan runs a single instance; switch to a paid plan to scale out`,\nthe Free app limit message, `duplicate environment variable <KEY>`,\n`environment variable value is required`, a root directory not found on the branch, and\n`Connect GitHub before deploying this repository.`\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -17785,10 +18289,49 @@
             "$ref": "#/components/responses/PaymentRequired"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "You cannot access the workspace or your role does not allow this, or you sent `source_uid` and deploying uploaded sources is not enabled on this server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "deploying uploaded sources is not enabled on this server; deploy from a git repository instead",
+                  "code": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`source_uid` does not name a source in this workspace (`source not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "source not found",
+                  "code": 404
+                }
+              }
+            }
           },
           "409": {
-            "$ref": "#/components/responses/DeploymentIdempotencyKeyReused"
+            "description": "One of:\n\n- `the source upload is not complete yet; call complete first`.\n- `this source belongs to another deployment; register it again for this one`.\n- With `deploy_now`, `action: source_storage_provisioning` while the workspace's\n  source storage is still being set up. Retry in a few seconds.\n- The `X-Idempotency` key was already used for a different action\n  (`action: idempotency_key_reused`).\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "the source upload is not complete yet; call complete first",
+                  "code": 409
+                }
+              }
+            }
           },
           "428": {
             "description": "You have not accepted the acceptable use policy yet.",
@@ -17814,6 +18357,7 @@
           "401",
           "402",
           "403",
+          "404",
           "409",
           "428"
         ]
@@ -17915,6 +18459,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "health_check_path": "/healthz",
                       "port": 3000,
                       "auto_deploy_enabled": true,
@@ -17954,6 +18499,440 @@
           "200",
           "401",
           "403"
+        ]
+      }
+    },
+    "/v1/deployments/sources": {
+      "post": {
+        "operationId": "registerDeploymentSource",
+        "summary": "Register a deployment source",
+        "x-slug": "register-a-deployment-source",
+        "description": "Registers a source archive (a `.tar.gz` of your app's folder) and returns a presigned URL\nto upload it to. Use this to deploy code that is not in a Git repository.\n\n**Upload flow:**\n\n1. Call this endpoint with the archive's SHA-256 and size. You get `source` (status\n   `pending`) and `upload`.\n2. `PUT` the archive's bytes to `upload.url`, sending **every header in `upload.headers`**\n   exactly as returned (`Content-Type: application/gzip` and `x-amz-checksum-sha256`).\n   The URL expires at `upload.expires_at`, 15 minutes after this call.\n3. Call [Complete a deployment source](/api/deployments/complete-a-deployment-source). The\n   source becomes `ready`.\n4. Create a deployment with `source_uid` ([Create a deployment](/api/deployments/create-a-deployment)),\n   or build an existing source deployment with `source_uid`\n   ([Deploy a deployment](/api/deployments/deploy-a-deployment)).\n\n```bash\ntar -czf app.tar.gz -C ./my-app .\nSHA=$(shasum -a 256 app.tar.gz | cut -d' ' -f1)\nSIZE=$(wc -c < app.tar.gz | tr -d ' ')\nAPI=https://api.rumptycloud.com\nAUTH=\"Authorization: Bearer $RUMPTY_API_KEY\"\n\ncurl -s \"$API/v1/deployments/sources\" -H \"$AUTH\" -H \"X-Workspace-Slug: acme\" \\\n  -H \"Content-Type: application/json\" \\\n  -d \"{\\\"sha256\\\":\\\"$SHA\\\",\\\"size_bytes\\\":$SIZE}\" > source.json\nSOURCE_UID=$(jq -r .data.source.uid source.json)\n\nif [ \"$(jq -r .data.upload source.json)\" != null ]; then\ncurl -fsS -X PUT \"$(jq -r .data.upload.url source.json)\" \\\n  -H \"Content-Type: application/gzip\" \\\n  -H \"x-amz-checksum-sha256: $(jq -r '.data.upload.headers[\"x-amz-checksum-sha256\"]' source.json)\" \\\n  --data-binary @app.tar.gz\nfi\n\ncurl -s -X POST \"$API/v1/deployments/sources/$SOURCE_UID/complete\" \\\n  -H \"$AUTH\" -H \"X-Workspace-Slug: acme\"\n\ncurl -s \"$API/v1/deployments\" -H \"$AUTH\" -H \"X-Workspace-Slug: acme\" \\\n  -H \"Content-Type: application/json\" \\\n  -d \"{\\\"name\\\":\\\"my-app\\\",\\\"plan_slug\\\":\\\"deploy-tiny\\\",\\\"source_uid\\\":\\\"$SOURCE_UID\\\",\\\"deploy_now\\\":true}\"\n```\n\nThings to know:\n\n- The archive can be at most 250 MiB.\n- If a `ready` source with the same `sha256` already exists (unattached, or attached to\n  `deployment`), it is returned with `200 OK` and `upload: null`. Skip the upload and use\n  `source.uid`.\n- Registering the same archive again before completing it returns the same source with a\n  new upload URL.\n- Send `deployment` (UID or slug of a deployment created from a source) to attach the\n  source to it. Otherwise the source is attached when a deployment first uses it. A source\n  belongs to one deployment.\n- Sources are stored in the workspace's managed `rumpty-deploy-sources` bucket, which is\n  created on first use and is read-only for you. While it is being set up this returns\n  `409` with `action: source_storage_provisioning`; retry after a few seconds.\n- Uploads not completed within 24 hours are removed. Ready sources no deployment uses are\n  removed after 30 days. A deployment keeps its newest source and up to 10 from the last\n  30 days. Sources used by the live version or a recent run are kept. Sources of a deleted\n  deployment are removed within about an hour.\n- Returns `403` when deploying uploaded sources is not enabled on the server.\n",
+        "tags": [
+          "Deployments"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sha256",
+                  "size_bytes"
+                ],
+                "properties": {
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "SHA-256 of the archive as 64 lowercase hex characters.",
+                    "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                  },
+                  "size_bytes": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 262144000,
+                    "description": "Size of the archive in bytes, from 1 to 262144000 (250 MiB).",
+                    "example": 482133
+                  },
+                  "deployment": {
+                    "type": "string",
+                    "description": "UID or slug of a deployment created from a source, to attach the source to. Git deployments are rejected.",
+                    "example": "my-app"
+                  },
+                  "git": {
+                    "$ref": "#/components/schemas/DeploymentSourceGit"
+                  }
+                }
+              },
+              "example": {
+                "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                "size_bytes": 482133,
+                "deployment": "my-app",
+                "git": {
+                  "branch": "main",
+                  "commit": "3f9c2a1b7d4e5f60718293a4b5c6d7e8f9012345",
+                  "dirty": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A `ready` source with the same `sha256` already exists. `upload` is `null`; use `source.uid` directly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DeploymentSourceRegistration"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "message": "source already uploaded",
+                  "data": {
+                    "source": {
+                      "uid": "019b1c20-7a8b-7c9d-8e0f-1a2b3c4d5e6f",
+                      "status": "ready",
+                      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                      "size_bytes": 482133,
+                      "deployment_uid": "019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f",
+                      "created_at": "2026-12-13T10:00:00Z",
+                      "ready_at": "2026-12-13T10:01:12Z"
+                    },
+                    "upload": null
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The source was registered. Upload the archive to `upload.url`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DeploymentSourceRegistration"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "message": "source registered; upload it to upload.url",
+                  "data": {
+                    "source": {
+                      "uid": "019b1c20-7a8b-7c9d-8e0f-1a2b3c4d5e6f",
+                      "status": "pending",
+                      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                      "size_bytes": 482133,
+                      "deployment_uid": "019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f",
+                      "git": {
+                        "branch": "main",
+                        "commit": "3f9c2a1b7d4e5f60718293a4b5c6d7e8f9012345",
+                        "dirty": true
+                      },
+                      "created_at": "2026-12-13T10:00:00Z"
+                    },
+                    "upload": {
+                      "url": "https://s3.rumptycloud.com/ws-acme-deploy-sources/019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f/20261213T100000Z-9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.tar.gz?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc123",
+                      "method": "PUT",
+                      "headers": {
+                        "Content-Type": "application/gzip",
+                        "x-amz-checksum-sha256": "n4bQgYhMfWWaL+qgxVrQFaO/TxsrC4Is0V1sFbDwCgg="
+                      },
+                      "expires_at": "2026-12-13T10:15:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed. Possible messages: `invalid request` (malformed JSON),\n`sha256 must be 64 lowercase hex characters`,\n`size_bytes must be between 1 and 262144000 (250 MiB)`,\n`git.branch must be at most 255 printable characters`,\n`git.commit must be a hex commit SHA` and\n`this deployment builds from a git repository; uploaded sources can only be deployed to deployments created from a source`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "sha256 must be 64 lowercase hex characters",
+                  "code": 400
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequired"
+          },
+          "403": {
+            "description": "You cannot access the workspace or your role does not allow this, or deploying uploaded sources is not enabled on this server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "deploying uploaded sources is not enabled on this server; deploy from a git repository instead",
+                  "code": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`deployment` does not name a deployment in this workspace (`deployment not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "deployment not found",
+                  "code": 404
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "One of:\n\n- `action: source_storage_provisioning`: source storage is being set up for this\n  workspace. Retry in a few seconds.\n- `a bucket named \"rumpty-deploy-sources\" already exists in this workspace; ...`: one of\n  your buckets already uses that name. Delete it to deploy uploaded sources.\n- `this source was just claimed by another deployment; register it again`.\n- `action: account_closing`: storage is paused while the account is closing.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "source storage is being set up for this workspace; retry in a few seconds",
+                  "code": 409,
+                  "action": "source_storage_provisioning"
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "201",
+          "200",
+          "400",
+          "401",
+          "402",
+          "403",
+          "404",
+          "409"
+        ]
+      }
+    },
+    "/v1/deployments/sources/{source_uid}/complete": {
+      "post": {
+        "operationId": "completeDeploymentSource",
+        "summary": "Complete a deployment source",
+        "x-slug": "complete-a-deployment-source",
+        "description": "Marks an uploaded source `ready` after checking that the stored object matches the\n`size_bytes` and `sha256` it was registered with. Call it after the `PUT` to `upload.url`\nfrom [Register a deployment source](/api/deployments/register-a-deployment-source).\n\nIt is idempotent: completing a source that is already `ready` returns it again with\n`200 OK`.\n\nIf the size or checksum does not match, the uploaded object and the source are discarded\nand this returns `409`. Register and upload the archive again.\n",
+        "tags": [
+          "Deployments"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/DeploymentSourceUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The source is `ready`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DeploymentSource"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "message": "source ready",
+                  "data": {
+                    "uid": "019b1c20-7a8b-7c9d-8e0f-1a2b3c4d5e6f",
+                    "status": "ready",
+                    "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                    "size_bytes": 482133,
+                    "created_at": "2026-12-13T10:00:00Z",
+                    "ready_at": "2026-12-13T10:01:12Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You cannot access the workspace or your role does not allow this, or deploying uploaded sources is not enabled on this server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "deploying uploaded sources is not enabled on this server; deploy from a git repository instead",
+                  "code": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The source does not exist in this workspace, or was discarded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "source not found",
+                  "code": 404
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The upload cannot be completed. Possible messages:\n`the archive has not been uploaded yet; PUT it to upload.url before completing`,\n`the uploaded archive does not match size_bytes; register and upload it again`,\n`the uploaded archive does not match sha256; register and upload it again` and\n`source storage is gone; register the source again`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "the archive has not been uploaded yet; PUT it to upload.url before completing",
+                  "code": 409
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403",
+          "404",
+          "409"
+        ]
+      }
+    },
+    "/v1/deployments/sources/{source_uid}/download": {
+      "get": {
+        "operationId": "downloadDeploymentSource",
+        "summary": "Download a deployment source",
+        "x-slug": "download-a-deployment-source",
+        "description": "Returns a presigned URL to download a `ready` source archive (`tar.gz`), for example the\nsource of the run that is live now (each run reports it as `source_uid`).\n\nThe URL works for 10 minutes. Request a new one when it expires. Check the downloaded\narchive against `size_bytes` and `sha256`.\n\nThe archive holds everything that was uploaded, so downloading it needs the same\npermission as revealing env var values (`secrets.manage`): owners, admins and developers\ncan, viewers and billing members cannot. An API key needs `secrets.manage` too (keys\ncreated without an explicit list have it). Each download is recorded in the audit log.\n\nOnly sources a deployment has used can be downloaded. Sources that are `pending`, not yet\nused by a deployment, belong to a deleted deployment, were removed by retention, or are in\nanother workspace return `404`.\n",
+        "tags": [
+          "Deployments"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/DeploymentSourceUid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A download URL for the archive.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Envelope"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/DeploymentSourceDownload"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "success": true,
+                  "message": "ok",
+                  "data": {
+                    "url": "https://s3.example.com/rumpty-sources-acme/019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f/20261213T100000Z-9f86d0.tar.gz?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=600&X-Amz-Signature=...",
+                    "expires_at": "2026-12-13T10:10:00Z",
+                    "size_bytes": 482133,
+                    "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                    "format": "tar.gz"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "You cannot access the workspace, or your role or API key does not have `secrets.manage`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "You don't have access to this deployment's source",
+                  "code": 403
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The source does not exist in this workspace, is not `ready`, is not used by a deployment, belongs to a deleted deployment, or was removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "source not found",
+                  "code": 404
+                }
+              }
+            }
+          }
+        },
+        "x-response-order": [
+          "200",
+          "401",
+          "403",
+          "404"
         ]
       }
     },
@@ -18254,6 +19233,7 @@
                     "branch": "main",
                     "app_type": "service",
                     "build_method": "railpack",
+                    "dockerfile_path": "Dockerfile",
                     "health_check_path": "/healthz",
                     "port": 3000,
                     "auto_deploy_enabled": true,
@@ -18310,7 +19290,7 @@
         "operationId": "updateDeployment",
         "summary": "Update a deployment",
         "x-slug": "update-a-deployment",
-        "description": "Changes a deployment's settings. Send only the fields you want to change.\n\nSettings are saved immediately but most only take effect on the next build or deploy\n(a [manual deploy](/api/deployments/deploy-a-deployment) or a git push). Changing\n`artifact_retention` deletes older build images right away. Turning scale-to-zero off\nwakes a sleeping (`idle`) deployment's status back to `active`.\n\nRules enforced:\n\n- A persistent volume can be added, and its size can only grow. Once created it cannot be\n  removed. A volume limits the app to one replica and is incompatible with preview apps.\n- Scale-to-zero needs `min_replicas` of `1`. Free plans always scale to zero and run one\n  replica, so sending `scale_to_zero_enabled: false` on a Free plan is rejected.\n- Component deployments of one-click apps cannot scale to zero.\n- Preview apps need a GitHub repository (`git_repo_full_name`).\n- For GitHub App repositories, a changed `branch` or `root_directory` is checked against\n  the repository.\n\nTo change the plan, use [Change a deployment plan](/api/deployments/change-a-deployment-plan).\nThe response is the updated deployment without `last_run_status`, so `display_status`\nequals `status`.\n",
+        "description": "Changes a deployment's settings. Send only the fields you want to change.\n\nSettings are saved immediately but most only take effect on the next build or deploy\n(a [manual deploy](/api/deployments/deploy-a-deployment) or a git push). Changing\n`artifact_retention` deletes older build images right away. Turning scale-to-zero off\nwakes a sleeping (`idle`) deployment's status back to `active`.\n\nRules enforced:\n\n- A persistent volume can be added, and its size can only grow. Once created it cannot be\n  removed. A volume limits the app to one instance (`max_replicas` of `1`) and is\n  incompatible with preview apps.\n- Scaling fields you leave out keep their stored values, and the combined result is\n  checked: `min_replicas` cannot exceed `max_replicas`, and scale-to-zero needs\n  `min_replicas` of `1`.\n- Free plans always sleep when idle and run one instance, so sending\n  `scale_to_zero_enabled: false` or `max_replicas` above `1` on a Free plan is rejected.\n- Each running instance is billed at the plan rate. Scaling changes apply on the next\n  deploy.\n- Component deployments of one-click apps cannot scale to zero.\n- Preview apps need a GitHub repository (`git_repo_full_name`).\n- For GitHub App repositories, a changed `branch` or `root_directory` is checked against\n  the repository.\n\nTo change the plan, use [Change a deployment plan](/api/deployments/change-a-deployment-plan).\nThe response is the updated deployment without `last_run_status`, so `display_status`\nequals `status`.\n\nClients that apply a `rumpty.toml` send `X-Rumpty-Config-Source: rumpty.toml`. The\nsettings in that request then become the deployment's `config_managed_fields.settings`\n(replacing the previous list), so the console can show them as set by the file.\n",
         "tags": [
           "Deployments"
         ],
@@ -18320,6 +19300,9 @@
           },
           {
             "$ref": "#/components/parameters/DeploymentUid"
+          },
+          {
+            "$ref": "#/components/parameters/RumptyConfigSource"
           }
         ],
         "requestBody": {
@@ -18346,6 +19329,21 @@
                       "static"
                     ],
                     "description": "`service` or `static` (aliases `backend`, `api`, `frontend` and `web` are accepted)."
+                  },
+                  "build_method": {
+                    "type": "string",
+                    "enum": [
+                      "railpack",
+                      "auto",
+                      "dockerfile"
+                    ],
+                    "description": "`railpack` (or `auto`, stored as `railpack`) detects the language and builds automatically. `dockerfile` builds with the Dockerfile at `dockerfile_path`."
+                  },
+                  "dockerfile_path": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "Path of the Dockerfile, relative to `root_directory`. Same rules as on create. Empty resets it to `Dockerfile`.",
+                    "example": "docker/api.Dockerfile"
                   },
                   "build_command": {
                     "type": "string",
@@ -18399,31 +19397,31 @@
                   },
                   "scale_to_zero_enabled": {
                     "type": "boolean",
-                    "description": "Let the app sleep when idle."
+                    "description": "Let the app sleep when idle. Cannot be `false` on a Free plan."
                   },
                   "scale_to_zero_idle_minutes": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 1440,
-                    "description": "Idle minutes before the app sleeps. `0` means 5."
+                    "description": "Idle minutes before the app sleeps, from 1 to 1440. `0` means 5. Only checked when scale-to-zero is on."
                   },
                   "min_replicas": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "Instances always running."
+                    "description": "Minimum number of instances, from 1 to 5. Must not exceed `max_replicas`, and must be `1` when scale-to-zero is on. `0` means 1."
                   },
                   "max_replicas": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5,
-                    "description": "Autoscaling upper bound."
+                    "description": "Maximum number of instances, from 1 to 5. Must be `1` with a persistent volume or on a Free plan. Each running instance is billed at the plan rate. `0` means 1."
                   },
                   "target_request_rate": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 10000,
-                    "description": "Requests per second per replica before scaling out."
+                    "description": "Requests per second per instance, from 1 to 10000, above which another instance is added. `0` means 100."
                   }
                 }
               },
@@ -18472,6 +19470,7 @@
                     "branch": "release",
                     "app_type": "service",
                     "build_method": "railpack",
+                    "dockerfile_path": "Dockerfile",
                     "health_check_path": "/healthz",
                     "port": 3000,
                     "auto_deploy_enabled": true,
@@ -18493,7 +19492,7 @@
             }
           },
           "400": {
-            "description": "Validation failed. Examples: `invalid request`, `branch is required`,\n`invalid port number`, `artifact_retention must be between 0 (keep all) and 50`,\n`connect GitHub before enabling preview apps`,\n`the persistent volume cannot be removed once created`,\n`volume size can only grow: this deployment already has 10 GiB`,\n`min_replicas cannot exceed max_replicas`,\n`one-click apps cannot scale to zero; they stay always on`.\n",
+            "description": "Validation failed. Examples: `invalid request`, `branch is required`,\n`invalid port number`, `artifact_retention must be between 0 (keep all) and 50`,\n`connect GitHub before enabling preview apps`,\n`the persistent volume cannot be removed once created`,\n`volume size can only grow: this deployment already has 10 GiB`,\n`min_replicas must be between 1 and 5`, `max_replicas must be between 1 and 5`,\n`min_replicas cannot exceed max_replicas`,\n`deployments with a persistent volume cannot scale beyond 1 replica`,\n`deployments with a persistent volume cannot scale beyond 1 replica; lower max_replicas to 1 first`,\n`scale to zero requires min_replicas of 1: ...`,\n`scale_to_zero_idle_minutes must be between 1 and 1440`,\n`target_request_rate must be between 1 and 10000`,\n`the Free plan always scales to zero when idle; switch to Tiny or a larger plan to keep the app always on`,\n`the Free plan runs a single instance; switch to a paid plan to scale out`,\n`one-click apps cannot scale to zero; they stay always on`,\n`build_method must be auto, railpack or dockerfile`,\n`dockerfile_path must be a relative path inside the root directory, ...`,\n`X-Rumpty-Config-Source must be \"rumpty.toml\"`.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -18586,6 +19585,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "port": 3000,
                       "auto_deploy_enabled": true,
                       "security_scan_enabled": true,
@@ -18795,7 +19795,7 @@
         "operationId": "deployDeployment",
         "summary": "Deploy a deployment",
         "x-slug": "deploy-a-deployment",
-        "description": "Queues a new build of the deployment's branch and rolls it out when the build succeeds.\nSaved environment variable and settings changes are picked up. Any earlier build that is\nstill in progress is cancelled. While a live app rebuilds it keeps serving the current\nversion, and its `display_status` is `updating`.\n\nThe body is optional. Send no body, or `{}`, to build the latest commit on the branch.\n\nFor a component deployment of a one-click app (which runs a prebuilt image) the body is\nignored and this behaves like [Apply environment changes](/api/deployments/apply-environment-changes).\n\nThis is asynchronous. It returns `202 Accepted` with an `operation_id` and the new `run`.\nSee [Get an operation](/api/operations/get-an-operation).\n",
+        "description": "Queues a new build of the deployment's branch and rolls it out when the build succeeds.\nSaved environment variable and settings changes are picked up. Any earlier build that is\nstill in progress is cancelled. While a live app rebuilds it keeps serving the current\nversion, and its `display_status` is `updating`.\n\nThe body is optional. Send no body, or `{}`, to build the latest commit on the branch.\n\nFor a GitHub App deployment, `rumpty.toml` at the top of the repository is read at the\ncommit being built and its settings and `[env]` are applied before the build (see\n`config_managed_fields`). If the file is invalid or a value is rejected, the run is created\nalready `failed`, with the reason (for example `rumpty.toml:6: run.port must be an\ninteger, not a string; remove the quotes`) in `last_failure` and the run logs, and\nnothing is built. If GitHub can't be reached, the build goes ahead with the current settings\nand the run log says so. A file without an `[env]` table leaves environment variables alone.\n\nFor a deployment created from an uploaded source (`source_type: archive`):\n\n- Send `source_uid` to build a new `ready` source. It must be in this workspace and not\n  belong to another deployment. See\n  [Register a deployment source](/api/deployments/register-a-deployment-source).\n- Without `source_uid`, the source of the most recent run is rebuilt (or, if that is\n  gone, the newest `ready` source of the deployment). If there is none, this returns\n  `409`.\n- The run's `branch` and `commit_sha` come from the source's `git` details. A\n  `commit_sha` in the body overrides the commit.\n\n`source_uid` is rejected for Git deployments.\n\nFor a component deployment of a one-click app (which runs a prebuilt image) the body is\nignored and this behaves like [Apply environment changes](/api/deployments/apply-environment-changes).\n\nThis is asynchronous. It returns `202 Accepted` with an `operation_id` and the new `run`.\nSee [Get an operation](/api/operations/get-an-operation).\n",
         "tags": [
           "Deployments"
         ],
@@ -18836,6 +19836,11 @@
                     "example": {
                       "FEATURE_FLAGS": "beta"
                     }
+                  },
+                  "source_uid": {
+                    "type": "string",
+                    "description": "Uploaded source to build. Only for deployments created from a source.",
+                    "example": "019b1c20-7a8b-7c9d-8e0f-1a2b3c4d5e6f"
                   }
                 }
               },
@@ -18885,6 +19890,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "port": 3000,
                       "auto_deploy_enabled": true,
                       "security_scan_enabled": true,
@@ -18911,7 +19917,7 @@
             }
           },
           "400": {
-            "description": "`invalid request` (no or malformed JSON body), or `Connect GitHub before deploying this repository.`",
+            "description": "`invalid request` (no or malformed JSON body), `Connect GitHub before deploying this repository.`, or `source_uid can only be deployed to a deployment created from an uploaded source`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18931,13 +19937,49 @@
             "$ref": "#/components/responses/PaymentRequired"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "You cannot access the workspace or your role does not allow this, or the deployment builds from an uploaded source and deploying uploaded sources is not enabled on this server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "deploying uploaded sources is not enabled on this server; deploy from a git repository instead",
+                  "code": 403
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/NotFound"
+            "description": "The deployment does not exist (`deployment not found`), or `source_uid` does not name a source in this workspace (`source not found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "source not found",
+                  "code": 404
+                }
+              }
+            }
           },
           "409": {
-            "$ref": "#/components/responses/DeploymentIdempotencyKeyReused"
+            "description": "One of:\n\n- `the source upload is not complete yet; call complete first`.\n- `this source belongs to another deployment; register it again for this one`.\n- `this deployment has no uploaded source to build; upload one and deploy it with source_uid`.\n- `action: source_storage_provisioning`: source storage is not ready yet. Retry in a few\n  seconds.\n- The `X-Idempotency` key was already used for a different action\n  (`action: idempotency_key_reused`).\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "this deployment has no uploaded source to build; upload one and deploy it with source_uid",
+                  "code": 409
+                }
+              }
+            }
           }
         },
         "x-response-order": [
@@ -19014,6 +20056,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "port": 3000,
                       "auto_deploy_enabled": true,
                       "security_scan_enabled": true,
@@ -19147,6 +20190,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "port": 3000,
                       "auto_deploy_enabled": true,
                       "security_scan_enabled": true,
@@ -19302,6 +20346,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "port": 3000,
                       "auto_deploy_enabled": true,
                       "security_scan_enabled": true,
@@ -19844,7 +20889,7 @@
         "operationId": "upsertDeploymentEnvVar",
         "summary": "Set an environment variable",
         "x-slug": "set-an-environment-variable",
-        "description": "Creates the variable, or replaces its value if a variable with the same `key` exists. The\nvalue is stored encrypted. Every variable is available both at build time and at runtime.\n\nChanges are staged: the running app keeps its old environment until the next deploy, and\n[Get a deployment](/api/deployments/get-a-deployment) reports `env_changes_pending: true`\nuntil then. Apply them with [Deploy a deployment](/api/deployments/deploy-a-deployment).\n\nRequires a workspace role that can manage secrets.\n",
+        "description": "Creates the variable, or replaces its value if a variable with the same `key` exists. The\nvalue is stored encrypted. Every variable is available both at build time and at runtime.\n\nChanges are staged: the running app keeps its old environment until the next deploy, and\n[Get a deployment](/api/deployments/get-a-deployment) reports `env_changes_pending: true`\nuntil then. Apply them with [Deploy a deployment](/api/deployments/deploy-a-deployment).\n\nRequires a workspace role that can manage secrets.\n\nWith `X-Rumpty-Config-Source: rumpty.toml`, a non-secret variable's key is added to the\ndeployment's `config_managed_fields.env`, and replacing an existing secret with a plain\nvalue is refused with `409`. Deleting a variable removes its key from that list.\n",
         "tags": [
           "Deployments"
         ],
@@ -19854,6 +20899,9 @@
           },
           {
             "$ref": "#/components/parameters/DeploymentUid"
+          },
+          {
+            "$ref": "#/components/parameters/RumptyConfigSource"
           }
         ],
         "requestBody": {
@@ -19907,7 +20955,7 @@
             }
           },
           "400": {
-            "description": "`invalid request` (missing `key` or `value`), `key must start with a letter or underscore and contain only letters, numbers, and underscores`, `scope must be runtime or build`, or `value is required`.",
+            "description": "`invalid request` (missing `key` or `value`), `key must start with a letter or underscore and contain only letters, numbers, and underscores`, `scope must be runtime or build`, `value is required`, or `X-Rumpty-Config-Source must be \"rumpty.toml\"`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19929,6 +20977,21 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "With `X-Rumpty-Config-Source: rumpty.toml`, the key is already a secret: `<KEY> is a secret; rumpty.toml does not change secrets`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "DATABASE_URL is a secret; rumpty.toml does not change secrets",
+                  "code": 409
+                }
+              }
+            }
           }
         },
         "x-response-order": [
@@ -19936,7 +20999,8 @@
           "400",
           "401",
           "403",
-          "404"
+          "404",
+          "409"
         ]
       }
     },
@@ -20461,7 +21525,7 @@
         "operationId": "redeployDeploymentRun",
         "summary": "Redeploy a run",
         "x-slug": "redeploy-a-run",
-        "description": "Rolls the deployment back (or forward) to the image built by an earlier run, without\nrebuilding. A new run is created with the source run's commit details and the current\nenvironment variables and settings.\n\nThe source run must still have its build image (see `image_digest`), and it must not be\nthe version already being served. Images can be removed by `artifact_retention` or by\n[Delete a run artifact](/api/deployments/delete-a-run-artifact).\n\nThis is asynchronous. It returns `202 Accepted` with an `operation_id` and the new `run`.\nSee [Get an operation](/api/operations/get-an-operation).\n",
+        "description": "Rolls the deployment back (or forward) to the image built by an earlier run, without\nrebuilding. A new run is created with the earlier run's commit details (and `source_uid`,\nfor deployments built from uploaded sources) and the current environment variables and\nsettings. The uploaded source itself is not needed, because nothing is rebuilt.\n\nThe earlier run must still have its build image (see `image_digest`), and it must not be\nthe version already being served. Images can be removed by `artifact_retention` or by\n[Delete a run artifact](/api/deployments/delete-a-run-artifact).\n\nThis is asynchronous. It returns `202 Accepted` with an `operation_id` and the new `run`.\nSee [Get an operation](/api/operations/get-an-operation).\n",
         "tags": [
           "Deployments"
         ],
@@ -20521,6 +21585,7 @@
                       "branch": "main",
                       "app_type": "service",
                       "build_method": "railpack",
+                      "dockerfile_path": "Dockerfile",
                       "port": 3000,
                       "auto_deploy_enabled": true,
                       "security_scan_enabled": true,
@@ -26473,6 +27538,7 @@
                       "slug": "marketing-assets",
                       "status": "ready",
                       "visibility": "public",
+                      "managed": false,
                       "public_base_url": "https://assets.rumptycloud.com/projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
                       "s3_bucket_name": "assets-acme-6c7d8e",
                       "key_prefix": "projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
@@ -26595,6 +27661,7 @@
                       "slug": "marketing-assets",
                       "status": "provisioning",
                       "visibility": "public",
+                      "managed": false,
                       "public_base_url": "https://assets.rumptycloud.com/projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
                       "s3_bucket_name": "assets-acme-6c7d8e",
                       "key_prefix": "projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
@@ -26612,7 +27679,7 @@
             }
           },
           "400": {
-            "description": "Validation failed. Possible messages: `invalid request` (malformed JSON or missing `name`), `name is required` (blank after trimming), `visibility must be public or private`.",
+            "description": "Validation failed. Possible messages: `invalid request` (malformed JSON or missing `name`), `name is required` (blank after trimming), `visibility must be public or private`, `\"<name>\" is reserved for Rumpty; choose another name` (any name whose slug is `rumpty-deploy-sources`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -26778,6 +27845,7 @@
                       "slug": "marketing-assets",
                       "status": "deleting",
                       "visibility": "public",
+                      "managed": false,
                       "public_base_url": "https://assets.rumptycloud.com/projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
                       "s3_bucket_name": "assets-acme-6c7d8e",
                       "key_prefix": "projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
@@ -26799,7 +27867,19 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and is read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "this bucket is managed by Rumpty and can't be changed; it is read-only",
+                  "code": 403
+                }
+              }
+            }
           },
           "404": {
             "description": "The bucket does not exist in this workspace or was already deleted.",
@@ -26922,6 +28002,7 @@
                     "slug": "marketing-assets",
                     "status": "ready",
                     "visibility": "public",
+                    "managed": false,
                     "public_base_url": "https://assets.rumptycloud.com/projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
                     "s3_bucket_name": "assets-acme-6c7d8e",
                     "key_prefix": "projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
@@ -26960,7 +28041,19 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and is read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "this bucket is managed by Rumpty and can't be changed; it is read-only",
+                  "code": 403
+                }
+              }
+            }
           },
           "404": {
             "description": "The bucket does not exist in this workspace.",
@@ -27080,6 +28173,7 @@
                     "slug": "marketing-assets",
                     "status": "ready",
                     "visibility": "public",
+                    "managed": false,
                     "public_base_url": "https://assets.rumptycloud.com/projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
                     "s3_bucket_name": "assets-acme-6c7d8e",
                     "key_prefix": "projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
@@ -27113,7 +28207,19 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and is read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "this bucket is managed by Rumpty and can't be changed; it is read-only",
+                  "code": 403
+                }
+              }
+            }
           },
           "404": {
             "description": "The bucket does not exist in this workspace.",
@@ -27372,7 +28478,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "description": "Your role cannot upload, you cannot access the workspace, or the upload would exceed your account's free file storage allowance.",
+            "description": "Your role cannot upload, you cannot access the workspace, the upload would exceed your account's free file storage allowance, or the bucket is managed by Rumpty (`managed: true`) and is read-only (`this bucket is managed by Rumpty and can't be changed; it is read-only`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -27673,7 +28779,19 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and is read-only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "this bucket is managed by Rumpty and can't be changed; it is read-only",
+                  "code": 403
+                }
+              }
+            }
           },
           "404": {
             "description": "The object (or its bucket) does not exist in this workspace, or was already deleted.",
@@ -27938,7 +29056,19 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Forbidden"
+            "description": "You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and the key asks for `write` or `delete`. Managed buckets only allow `read` and `list`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "this bucket is managed by Rumpty and can't be changed; it is read-only",
+                  "code": 403
+                }
+              }
+            }
           },
           "404": {
             "description": "The bucket does not exist in this workspace.",
@@ -29224,12 +30354,14 @@
                         {
                           "vm_uid": "019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90",
                           "vm_name": "web-1",
-                          "vm_status": "running"
+                          "vm_status": "running",
+                          "weight": 1
                         },
                         {
                           "vm_uid": "019a8f2d-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                           "vm_name": "web-2",
-                          "vm_status": "running"
+                          "vm_status": "running",
+                          "weight": 1
                         }
                       ],
                       "health_check": {
@@ -29247,6 +30379,8 @@
                         "ttl_seconds": 300
                       },
                       "allowed_cidrs": [],
+                      "algorithm": "round_robin",
+                      "slow_start_seconds": 0,
                       "operation_id": "019a8f70-1b2c-7d3e-8f40-5a6b7c8d9e01",
                       "created_at": "2026-11-26T10:00:00Z",
                       "updated_at": "2026-11-26T10:01:00Z"
@@ -29273,7 +30407,7 @@
         "operationId": "createLoadBalancer",
         "summary": "Create a load balancer",
         "x-slug": "create-a-load-balancer",
-        "description": "Creates a load balancer in front of the given VMs. The hostname is derived from the name\nand a short random id, for example `web-5d6e7f80.rumptycloud.app`.\n\nDefaults: `target_protocol` `http`; health check `http` on `/` at the target port every 10\nseconds with a 5 second timeout, 3 passes to become healthy and 3 failures to be ejected;\nsticky sessions off (cookie `rumpty-lb`, 300 seconds when on); no IP restriction.\n\nSend an `X-Idempotency` key to make retries safe. The key is tied to the name.\n",
+        "description": "Creates a load balancer in front of the given VMs. The hostname is derived from the name\nand a short random id, for example `web-5d6e7f80.rumptycloud.app`.\n\nDefaults: `target_protocol` `http`; health check `http` on `/` at the target port every 10\nseconds with a 5 second timeout, 3 passes to become healthy and 3 failures to be ejected;\nsticky sessions off (cookie `rumpty-lb`, 300 seconds when on); no IP restriction;\n`algorithm` `round_robin`; slow start off; every target weight 1.\n\nSticky sessions only work with `round_robin`. Slow start works with `round_robin` and\n`least_requests`, and not with sticky sessions.\n\nSend an `X-Idempotency` key to make retries safe. The key is tied to the name.\n",
         "tags": [
           "Load Balancers"
         ],
@@ -29349,6 +30483,12 @@
                     "example": [
                       "203.0.113.0/24"
                     ]
+                  },
+                  "algorithm": {
+                    "$ref": "#/components/schemas/LoadBalancerAlgorithm"
+                  },
+                  "slow_start_seconds": {
+                    "$ref": "#/components/schemas/LoadBalancerSlowStartSeconds"
                   }
                 }
               },
@@ -29361,7 +30501,9 @@
                 ],
                 "health_check": {
                   "path": "/healthz"
-                }
+                },
+                "algorithm": "least_requests",
+                "slow_start_seconds": 30
               }
             }
           }
@@ -29374,7 +30516,7 @@
             "$ref": "#/components/responses/LoadBalancerQueued"
           },
           "400": {
-            "description": "Validation failed, for example `name is required`, `target_port must be between 1 and 65535`, `health_check.path must start with /`, or an invalid CIDR.",
+            "description": "Validation failed, for example `name is required`, `target_port must be between 1 and 65535`, `health_check.path must start with /`, an invalid CIDR, `algorithm must be round_robin, least_requests or source_ip`, `slow_start_seconds must be between 0 and 300`, `sticky sessions pin clients with a cookie and only work with round_robin; turn sticky sessions off to use least_requests`, or `slow start works with round_robin and least_requests only`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -29489,7 +30631,7 @@
         "operationId": "updateLoadBalancer",
         "summary": "Update a load balancer",
         "x-slug": "update-a-load-balancer",
-        "description": "Changes any create field except the name. Omitted fields keep their values.\n`health_check` fields merge onto the current health check. `vm_uids` replaces the whole\ntarget list. Returns `409` while the load balancer is applying another change.\n",
+        "description": "Changes any create field except the name. Omitted fields keep their values.\n`health_check` fields merge onto the current health check. `vm_uids` replaces the whole\ntarget list; VMs that were already targets keep their weight and new ones get weight 1.\nReturns `409` while the load balancer is applying another change.\n\nThe combination rules are checked against the settings after the change, so turning\nsticky sessions on while `algorithm` is `least_requests`, or switching `algorithm` to\n`source_ip` while slow start is on, returns `400`.\n",
         "tags": [
           "Load Balancers"
         ],
@@ -29548,6 +30690,12 @@
                       "type": "string"
                     },
                     "description": "Replaces the allow list. Send `[]` to allow everyone."
+                  },
+                  "algorithm": {
+                    "$ref": "#/components/schemas/LoadBalancerAlgorithm"
+                  },
+                  "slow_start_seconds": {
+                    "$ref": "#/components/schemas/LoadBalancerSlowStartSeconds"
                   }
                 }
               },
@@ -29568,7 +30716,19 @@
             "$ref": "#/components/responses/LoadBalancerQueued"
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation failed, for example `target_port must be between 1 and 65535`, `algorithm must be round_robin, least_requests or source_ip`, `slow_start_seconds must be between 0 and 300`, `sticky sessions pin clients with a cookie and only work with round_robin; turn sticky sessions off to use least_requests`, or `slow start works with round_robin and least_requests only`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "sticky sessions pin clients with a cookie and only work with round_robin; turn sticky sessions off to use least_requests",
+                  "code": 400
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -29835,7 +30995,7 @@
         "operationId": "addLoadBalancerTargets",
         "summary": "Add load balancer targets",
         "x-slug": "add-load-balancer-targets",
-        "description": "Adds VMs to the load balancer. VMs that are already targets are skipped; if all of them\nare, the request returns `409`. A load balancer can have at most 10 targets.\n",
+        "description": "Adds VMs to the load balancer. VMs that are already targets are skipped; if all of them\nare, the request returns `409`. A load balancer can have at most 10 targets. `weight`\napplies to every VM added; to change one target's weight later, use\n[Update a load balancer target](/api/load-balancers/update-a-load-balancer-target).\n",
         "tags": [
           "Load Balancers"
         ],
@@ -29867,13 +31027,17 @@
                       "type": "string"
                     },
                     "description": "VMs to add."
+                  },
+                  "weight": {
+                    "$ref": "#/components/schemas/LoadBalancerTargetWeight"
                   }
                 }
               },
               "example": {
                 "vm_uids": [
                   "019a8f2e-3c4d-7e5f-8a6b-7c8d9e0f1a2b"
-                ]
+                ],
+                "weight": 2
               }
             }
           }
@@ -29886,7 +31050,19 @@
             "$ref": "#/components/responses/LoadBalancerQueued"
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Validation failed, for example `vm_uids must list at least one vm` or `weight must be between 1 and 100`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "weight must be between 1 and 100",
+                  "code": 400
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -29913,6 +31089,100 @@
       }
     },
     "/v1/load-balancers/{uid}/targets/{vm_uid}": {
+      "patch": {
+        "operationId": "updateLoadBalancerTarget",
+        "summary": "Update a load balancer target",
+        "x-slug": "update-a-load-balancer-target",
+        "description": "Changes one target's weight. A VM with weight 3 gets about three times the requests of a\nVM with weight 1. Returns `404` when the VM is not a target and `409` while the load\nbalancer is applying another change.\n",
+        "tags": [
+          "Load Balancers"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceSlug"
+          },
+          {
+            "$ref": "#/components/parameters/LoadBalancerUid"
+          },
+          {
+            "name": "vm_uid",
+            "in": "path",
+            "required": true,
+            "description": "UID of the target VM.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/LoadBalancerIdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "weight"
+                ],
+                "properties": {
+                  "weight": {
+                    "$ref": "#/components/schemas/LoadBalancerTargetWeight"
+                  }
+                }
+              },
+              "example": {
+                "weight": 3
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/LoadBalancerReplay"
+          },
+          "202": {
+            "$ref": "#/components/responses/LoadBalancerQueued"
+          },
+          "400": {
+            "description": "Validation failed: `weight is required`, `weight must be between 1 and 100`, or `invalid request` when the body is not JSON or `weight` is not an integer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "success": false,
+                  "message": "weight must be between 1 and 100",
+                  "code": 400
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        },
+        "x-response-order": [
+          "202",
+          "200",
+          "400",
+          "401",
+          "403",
+          "404",
+          "409"
+        ]
+      },
       "delete": {
         "operationId": "removeLoadBalancerTarget",
         "summary": "Remove a load balancer target",

@@ -18,7 +18,7 @@ import {ApiPage, ApiMain, ApiAside, Endpoint, Param, ParamChildren, ResponseBloc
 
 <Endpoint method={"GET"} path={"/v1/api-keys"} />
 
-Returns your active API keys. Secret tokens are never returned, only the `prefix` that identifies each key.
+Returns your active API keys. Secret tokens are never returned, only the `prefix` that identifies each key and the `last_four` characters of the token.
 
 ## Authentication
 
@@ -63,6 +63,12 @@ Label you gave the key.
 <Param name={"prefix"} type={"string"} required>
 
 First 8 characters of the token's identifier, used to recognise the key.
+
+</Param>
+
+<Param name={"last_four"} type={"string"} required>
+
+Last 4 characters of the token, to tell keys apart. Empty for keys created before this field was added.
 
 </Param>
 
@@ -175,6 +181,7 @@ result = response.json()
       "uid": "7c1e2f9a-4b3d-4e8f-9a1b-2c3d4e5f6a7b",
       "name": "CI deploy",
       "prefix": "3f9a1c2e",
+      "last_four": "5d4e",
       "scopes": [
         "cli"
       ],

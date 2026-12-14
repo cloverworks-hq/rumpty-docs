@@ -25,6 +25,27 @@ version, and its `display_status` is `updating`.
 
 The body is optional. Send no body, or `{}`, to build the latest commit on the branch.
 
+For a GitHub App deployment, `rumpty.toml` at the top of the repository is read at the
+commit being built and its settings and `[env]` are applied before the build (see
+`config_managed_fields`). If the file is invalid or a value is rejected, the run is created
+already `failed`, with the reason (for example `rumpty.toml:6: run.port must be an
+integer, not a string; remove the quotes`) in `last_failure` and the run logs, and
+nothing is built. If GitHub can't be reached, the build goes ahead with the current settings
+and the run log says so. A file without an `[env]` table leaves environment variables alone.
+
+For a deployment created from an uploaded source (`source_type: archive`):
+
+- Send `source_uid` to build a new `ready` source. It must be in this workspace and not
+  belong to another deployment. See
+  [Register a deployment source](/api/deployments/register-a-deployment-source).
+- Without `source_uid`, the source of the most recent run is rebuilt (or, if that is
+  gone, the newest `ready` source of the deployment). If there is none, this returns
+  `409`.
+- The run's `branch` and `commit_sha` come from the source's `git` details. A
+  `commit_sha` in the body overrides the commit.
+
+`source_uid` is rejected for Git deployments.
+
 For a component deployment of a one-click app (which runs a prebuilt image) the body is
 ignored and this behaves like [Apply environment changes](/api/deployments/apply-environment-changes).
 
@@ -77,6 +98,12 @@ Label shown on the run.
 <Param name={"build_env"} type={"object"}>
 
 Extra variables for this build only. They override stored variables with the same key and are not saved.
+
+</Param>
+
+<Param name={"source_uid"} type={"string"}>
+
+Uploaded source to build. Only for deployments created from a source.
 
 </Param>
 
@@ -169,19 +196,19 @@ Whole vCPU count of the plan. Coarse; prefer `cpu_limit_millis`.
 
 <Param name={"cpu_limit_millis"} type={"integer"}>
 
-CPU limit per replica in millicores.
+CPU limit per instance in millicores.
 
 </Param>
 
 <Param name={"memory_mib"} type={"integer"}>
 
-Memory limit per replica in MiB.
+Memory limit per instance in MiB.
 
 </Param>
 
 <Param name={"monthly_price_cents"} type={"integer"}>
 
-Plan price per month per replica, in cents. Omitted for free plans.
+Plan price per month per instance, in cents. Omitted for free plans.
 
 </Param>
 
@@ -211,7 +238,13 @@ Present on Free plans with the per-account allowance.
 
 <Param name={"repo_url"} type={"string"} required>
 
-Git repository the deployment builds from. Empty for one-click app components, which run a prebuilt image.
+Git repository the deployment builds from. Empty for deployments built from uploaded sources and for one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"source_type"} type={"string"} enumValues={["archive"]}>
+
+`archive` when the deployment builds from uploaded sources (created with `source_uid`). Omitted for Git deployments and one-click app components.
 
 </Param>
 
@@ -235,7 +268,7 @@ GitHub repository ID.
 
 <Param name={"branch"} type={"string"} required>
 
-Branch that is built.
+Branch that is built. Empty for deployments built from uploaded sources unless one was set.
 
 </Param>
 
@@ -254,6 +287,12 @@ Kind of app.
 <Param name={"build_method"} type={"string"} required enumValues={["railpack","dockerfile","image"]}>
 
 How the image is built. `image` is used by one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"dockerfile_path"} type={"string"} required>
+
+Path of the Dockerfile relative to `root_directory`, used when `build_method` is `dockerfile`. Always present; `Dockerfile` unless set.
 
 </Param>
 
@@ -371,43 +410,43 @@ Size of the persistent volume(s) in GiB. Omitted without a volume.
 
 <Param name={"scale_to_zero_enabled"} type={"boolean"}>
 
-Present and `true` when the app sleeps when idle.
+Present and `true` when the app sleeps when idle. Always on for Free plans.
 
 </Param>
 
 <Param name={"scale_to_zero_idle_minutes"} type={"integer"}>
 
-Idle minutes before the app sleeps.
+Idle minutes before the app sleeps, from 1 to 1440 (default 5).
 
 </Param>
 
 <Param name={"min_replicas"} type={"integer"}>
 
-Instances always running.
+Minimum number of instances, from 1 to 5 (default 1). Omitted when unset.
 
 </Param>
 
 <Param name={"max_replicas"} type={"integer"}>
 
-Autoscaling upper bound.
+Maximum number of instances, from 1 to 5 (default 1). Each running instance is billed at the plan rate. Omitted when unset.
 
 </Param>
 
 <Param name={"target_request_rate"} type={"integer"}>
 
-Requests per second per replica before scaling out.
+Requests per second per instance, from 1 to 10000 (default 100), above which another instance is added. Omitted when unset.
 
 </Param>
 
 <Param name={"current_replicas"} type={"integer"}>
 
-Replicas the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
+Instances the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
 
 </Param>
 
 <Param name={"running_replicas"} type={"integer"}>
 
-Replicas serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
+Instances serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
 
 </Param>
 
@@ -505,6 +544,31 @@ Next automatic attempt. Only while `paused`.
 
 </Param>
 
+<Param name={"config_managed_fields"} type={"object"}>
+
+What `rumpty.toml` set on its last apply: on each Git deploy (push, manual deploy or
+redeploy) of a GitHub App deployment, or through requests sent with
+`X-Rumpty-Config-Source: rumpty.toml`. The console shows these as set in the file.
+Both lists are cleared by the next Git deploy once the repository has no `rumpty.toml`.
+
+<ParamChildren label={"attributes"}>
+
+<Param name={"settings"} type={"array of strings"} required>
+
+Setting names, as used by [Update a deployment](/api/deployments/update-a-deployment).
+
+</Param>
+
+<Param name={"env"} type={"array of strings"} required>
+
+Keys of plain environment variables managed by the file. A key removed from `[env]` is deleted on the next Git deploy; secrets and other variables are never touched.
+
+</Param>
+
+</ParamChildren>
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -558,6 +622,12 @@ Commit that was built, when known.
 <Param name={"commit_message"} type={"string"}>
 
 Commit message or label.
+
+</Param>
+
+<Param name={"source_uid"} type={"string"}>
+
+Uploaded source the run built (or, for a rollout without a build, the source of the image it reuses). Omitted for Git runs.
 
 </Param>
 
@@ -872,19 +942,19 @@ Whole vCPU count of the plan. Coarse; prefer `cpu_limit_millis`.
 
 <Param name={"cpu_limit_millis"} type={"integer"}>
 
-CPU limit per replica in millicores.
+CPU limit per instance in millicores.
 
 </Param>
 
 <Param name={"memory_mib"} type={"integer"}>
 
-Memory limit per replica in MiB.
+Memory limit per instance in MiB.
 
 </Param>
 
 <Param name={"monthly_price_cents"} type={"integer"}>
 
-Plan price per month per replica, in cents. Omitted for free plans.
+Plan price per month per instance, in cents. Omitted for free plans.
 
 </Param>
 
@@ -914,7 +984,13 @@ Present on Free plans with the per-account allowance.
 
 <Param name={"repo_url"} type={"string"} required>
 
-Git repository the deployment builds from. Empty for one-click app components, which run a prebuilt image.
+Git repository the deployment builds from. Empty for deployments built from uploaded sources and for one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"source_type"} type={"string"} enumValues={["archive"]}>
+
+`archive` when the deployment builds from uploaded sources (created with `source_uid`). Omitted for Git deployments and one-click app components.
 
 </Param>
 
@@ -938,7 +1014,7 @@ GitHub repository ID.
 
 <Param name={"branch"} type={"string"} required>
 
-Branch that is built.
+Branch that is built. Empty for deployments built from uploaded sources unless one was set.
 
 </Param>
 
@@ -957,6 +1033,12 @@ Kind of app.
 <Param name={"build_method"} type={"string"} required enumValues={["railpack","dockerfile","image"]}>
 
 How the image is built. `image` is used by one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"dockerfile_path"} type={"string"} required>
+
+Path of the Dockerfile relative to `root_directory`, used when `build_method` is `dockerfile`. Always present; `Dockerfile` unless set.
 
 </Param>
 
@@ -1074,43 +1156,43 @@ Size of the persistent volume(s) in GiB. Omitted without a volume.
 
 <Param name={"scale_to_zero_enabled"} type={"boolean"}>
 
-Present and `true` when the app sleeps when idle.
+Present and `true` when the app sleeps when idle. Always on for Free plans.
 
 </Param>
 
 <Param name={"scale_to_zero_idle_minutes"} type={"integer"}>
 
-Idle minutes before the app sleeps.
+Idle minutes before the app sleeps, from 1 to 1440 (default 5).
 
 </Param>
 
 <Param name={"min_replicas"} type={"integer"}>
 
-Instances always running.
+Minimum number of instances, from 1 to 5 (default 1). Omitted when unset.
 
 </Param>
 
 <Param name={"max_replicas"} type={"integer"}>
 
-Autoscaling upper bound.
+Maximum number of instances, from 1 to 5 (default 1). Each running instance is billed at the plan rate. Omitted when unset.
 
 </Param>
 
 <Param name={"target_request_rate"} type={"integer"}>
 
-Requests per second per replica before scaling out.
+Requests per second per instance, from 1 to 10000 (default 100), above which another instance is added. Omitted when unset.
 
 </Param>
 
 <Param name={"current_replicas"} type={"integer"}>
 
-Replicas the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
+Instances the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
 
 </Param>
 
 <Param name={"running_replicas"} type={"integer"}>
 
-Replicas serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
+Instances serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
 
 </Param>
 
@@ -1208,6 +1290,31 @@ Next automatic attempt. Only while `paused`.
 
 </Param>
 
+<Param name={"config_managed_fields"} type={"object"}>
+
+What `rumpty.toml` set on its last apply: on each Git deploy (push, manual deploy or
+redeploy) of a GitHub App deployment, or through requests sent with
+`X-Rumpty-Config-Source: rumpty.toml`. The console shows these as set in the file.
+Both lists are cleared by the next Git deploy once the repository has no `rumpty.toml`.
+
+<ParamChildren label={"attributes"}>
+
+<Param name={"settings"} type={"array of strings"} required>
+
+Setting names, as used by [Update a deployment](/api/deployments/update-a-deployment).
+
+</Param>
+
+<Param name={"env"} type={"array of strings"} required>
+
+Keys of plain environment variables managed by the file. A key removed from `[env]` is deleted on the next Git deploy; secrets and other variables are never touched.
+
+</Param>
+
+</ParamChildren>
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -1261,6 +1368,12 @@ Commit that was built, when known.
 <Param name={"commit_message"} type={"string"}>
 
 Commit message or label.
+
+</Param>
+
+<Param name={"source_uid"} type={"string"}>
+
+Uploaded source the run built (or, for a rollout without a build, the source of the image it reuses). Omitted for Git runs.
 
 </Param>
 
@@ -1488,12 +1601,12 @@ Path of the server-sent events stream with the operation's progress. Omitted wit
 
 | Status | Meaning |
 |---|---|
-| `400` | `invalid request` (no or malformed JSON body), or `Connect GitHub before deploying this repository.` |
+| `400` | `invalid request` (no or malformed JSON body), `Connect GitHub before deploying this repository.`, or `source_uid can only be deployed to a deployment created from an uploaded source`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
 | `402` | The account is past due, so new paid resources cannot be created. |
-| `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
-| `404` | The resource does not exist or you cannot access it. |
-| `409` | The `X-Idempotency` key was already used for a different action or a different resource. Send a new key. |
+| `403` | You cannot access the workspace or your role does not allow this, or the deployment builds from an uploaded source and deploying uploaded sources is not enabled on this server. |
+| `404` | The deployment does not exist (`deployment not found`), or `source_uid` does not name a source in this workspace (`source not found`). |
+| `409` | One of: - `the source upload is not complete yet; call complete first`. - `this source belongs to another deployment; register it again for this one`. - `this deployment has no uploaded source to build; upload one and deploy it with source_uid`. - `action: source_storage_provisioning`: source storage is not ready yet. Retry in a few   seconds. - The `X-Idempotency` key was already used for a different action   (`action: idempotency_key_reused`). |
 
 Errors use the [standard error format](/api#errors).
 
@@ -1577,6 +1690,7 @@ result = response.json()
       "branch": "main",
       "app_type": "service",
       "build_method": "railpack",
+      "dockerfile_path": "Dockerfile",
       "port": 3000,
       "auto_deploy_enabled": true,
       "security_scan_enabled": true,
@@ -1626,6 +1740,7 @@ result = response.json()
       "branch": "main",
       "app_type": "service",
       "build_method": "railpack",
+      "dockerfile_path": "Dockerfile",
       "port": 3000,
       "auto_deploy_enabled": true,
       "security_scan_enabled": true,

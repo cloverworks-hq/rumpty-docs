@@ -207,7 +207,7 @@ When `upload_url` expires (10 minutes after creation by default).
 |---|---|
 | `400` | Validation failed. Possible messages: `invalid request` (malformed JSON or a missing required field), `filename is required`, `size_bytes must be greater than zero`, `file exceeds max upload size`, `unsupported file content_type`, `filename extension does not match content_type`, `filename must include a supported file extension`, `folder path is too long (max 512 characters)` and `folder names may only contain letters, numbers, spaces, dots, dashes, and underscores`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
-| `403` | Your role cannot upload, you cannot access the workspace, or the upload would exceed your account's free file storage allowance. |
+| `403` | Your role cannot upload, you cannot access the workspace, the upload would exceed your account's free file storage allowance, or the bucket is managed by Rumpty (`managed: true`) and is read-only (`this bucket is managed by Rumpty and can't be changed; it is read-only`). |
 | `404` | The bucket does not exist in this workspace. |
 | `409` | The bucket is not `ready`. |
 

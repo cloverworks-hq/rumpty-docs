@@ -131,6 +131,12 @@ Lifecycle state. Uploads, access keys, CORS and settings changes need `ready`.
 
 </Param>
 
+<Param name={"managed"} type={"boolean"} required>
+
+`true` for buckets RumptyCloud creates and uses itself, such as `rumpty-deploy-sources`. They are read-only for you: uploads, object deletes, settings and allowed-origin changes, creating access keys with `write` or `delete` permission, and deleting the bucket return `403`.
+
+</Param>
+
 <Param name={"public_base_url"} type={"string"} required>
 
 Base URL recorded for the bucket on the public assets host. Use each object's `public_url` or `read_url` to fetch objects, rather than building URLs from this value.
@@ -336,6 +342,12 @@ Lifecycle state. Uploads, access keys, CORS and settings changes need `ready`.
 
 </Param>
 
+<Param name={"managed"} type={"boolean"} required>
+
+`true` for buckets RumptyCloud creates and uses itself, such as `rumpty-deploy-sources`. They are read-only for you: uploads, object deletes, settings and allowed-origin changes, creating access keys with `write` or `delete` permission, and deleting the bucket return `403`.
+
+</Param>
+
 <Param name={"public_base_url"} type={"string"} required>
 
 Base URL recorded for the bucket on the public assets host. Use each object's `public_url` or `read_url` to fetch objects, rather than building URLs from this value.
@@ -479,7 +491,7 @@ Path of the operation's progress event stream.
 | Status | Meaning |
 |---|---|
 | `401` | The API key is missing, invalid, expired or revoked. |
-| `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
+| `403` | You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and is read-only. |
 | `404` | The bucket does not exist in this workspace or was already deleted. |
 | `409` | The bucket is already being deleted, or the `X-Idempotency` key was already used for a different action or bucket (`action: idempotency_key_reused`). |
 
@@ -552,6 +564,7 @@ result = response.json()
       "slug": "marketing-assets",
       "status": "deleting",
       "visibility": "public",
+      "managed": false,
       "public_base_url": "https://assets.rumptycloud.com/projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
       "s3_bucket_name": "assets-acme-6c7d8e",
       "key_prefix": "projects/019a1111-2222-7333-8444-555566667777/marketing-assets",

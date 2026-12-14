@@ -41,7 +41,8 @@
           "api/account/update-your-email-alert-preferences",
           "api/account/get-acceptable-use-policy-status",
           "api/account/accept-the-acceptable-use-policy",
-          "api/account/list-audit-logs"
+          "api/account/list-audit-logs",
+          "api/account/get-an-audit-log-entry"
         ]
       },
       {
@@ -208,6 +209,9 @@
           "api/deployments/list-deployment-plans",
           "api/deployments/list-deployments",
           "api/deployments/create-a-deployment",
+          "api/deployments/register-a-deployment-source",
+          "api/deployments/complete-a-deployment-source",
+          "api/deployments/download-a-deployment-source",
           "api/deployments/get-the-deployment-summary",
           "api/deployments/get-the-free-app-quota",
           "api/deployments/list-deployment-activity",
@@ -404,6 +408,7 @@
           "api/load-balancers/get-load-balancer-traffic",
           "api/load-balancers/get-load-balancer-health",
           "api/load-balancers/add-load-balancer-targets",
+          "api/load-balancers/update-a-load-balancer-target",
           "api/load-balancers/remove-a-load-balancer-target"
         ]
       }

@@ -49,9 +49,9 @@ Slug of a workspace to return the shared audit trail for. Requires the owner or 
 
 <Param name={"action"} type={"string"}>
 
-Filter by action. A value ending in `.success` or `.failed` matches exactly. Any other
-value matches every outcome of that action, so `vm.create` matches `vm.create.success`
-and `vm.create.failed`.
+Filter by action. A value ending in `.success`, `.failed` or `.requested` matches exactly.
+Any other value matches every outcome of that action, so `vm.create` matches
+`vm.create.requested`, `vm.create.success` and `vm.create.failed`.
 
 </Param>
 
@@ -165,7 +165,7 @@ Who acted. The username for console sessions, the API key's prefix for API key r
 
 </Param>
 
-<Param name={"ActorType"} type={"string"} required enumValues={["session","api_key","unauthenticated"]}>
+<Param name={"ActorType"} type={"string"} required enumValues={["session","api_key","unauthenticated","system"]}>
 
 How the actor authenticated.
 
@@ -179,7 +179,9 @@ How the actor authenticated.
 
 <Param name={"Action"} type={"string"} required>
 
-The action and its outcome, e.g. `vm.create.success` or `ssh_key.delete.failed`.
+The action and its outcome, e.g. `vm.create.success` or `ssh_key.delete.failed`. A request
+that was accepted and queued (HTTP 202) ends in `.requested`; for VM and database creates
+a later `.success` or `.failed` entry records the result.
 
 </Param>
 
@@ -233,7 +235,10 @@ HTTP status code the request returned.
 
 <Param name={"Metadata"} type={"object | null"} required>
 
-Extra details, such as the request's path parameters. Invitation tokens are redacted. `null` when there are none.
+Extra details, such as the request's path parameters. Invitation tokens are redacted. Where
+available it also holds `plan`, `image`, `zone`, `size_gib`, `engine`, `version` and
+`operation_id`, and a failed provisioning result holds a short `reason`. `null` when there
+are none.
 
 </Param>
 
@@ -349,7 +354,7 @@ result = response.json()
       "Actor": "3f9a1c2e",
       "ActorType": "api_key",
       "Status": "successful",
-      "Action": "vm.create.success",
+      "Action": "vm.create.requested",
       "Severity": "info",
       "ResourceName": "web-1",
       "ResourceUID": "019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90",
@@ -358,7 +363,12 @@ result = response.json()
       "IPAddress": "203.0.113.24",
       "UserAgent": "rumpty-cli/1.4.0",
       "StatusCode": 202,
-      "Metadata": {},
+      "Metadata": {
+        "plan": "micro",
+        "image": "ubuntu-24-04",
+        "zone": "olas-closet",
+        "operation_id": "019a8f2c-7e0f-7c11-a2b3-c4d5e6f7a8b9"
+      },
       "CreatedAt": "2026-11-18T10:24:00Z"
     }
   ],

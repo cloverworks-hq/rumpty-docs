@@ -130,6 +130,12 @@ Commit message or label.
 
 </Param>
 
+<Param name={"source_uid"} type={"string"}>
+
+Uploaded source the run built (or, for a rollout without a build, the source of the image it reuses). Omitted for Git runs.
+
+</Param>
+
 <Param name={"trigger_actor"} type={"string"}>
 
 Who started the run. For manual runs, the username (or email) of the member who made the request; for pushes and pull requests, the GitHub login.
