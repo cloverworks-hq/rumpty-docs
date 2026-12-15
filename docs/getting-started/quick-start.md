@@ -30,7 +30,7 @@ The full walkthrough is in [Create a VM](/virtual-machines/create-a-vm).
 ## Deploy from GitHub
 
 1. Go to Compute → Deployments → New deployment
-2. If GitHub isn’t connected yet, click Install GitHub App and choose which repositories to share. You come back to the form afterwards.
+2. Choose Import from GitHub. If GitHub isn’t connected yet, click Install GitHub App and choose which repositories to share. If GitHub asks you to Authorize Rumpty Cloud, accept. You come back to the form afterwards.
 3. Select your repository and branch
 4. Build settings are auto-detected. Adjust the port and environment variables if needed.
 5. Choose a plan and click Create deployment

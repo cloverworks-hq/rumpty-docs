@@ -32,6 +32,12 @@ The Connect tab shows the install command:
 curl -fsSL https://get.rumptycloud.com | sh
 ```
 
+On Windows, run this in PowerShell instead:
+
+```powershell title="PowerShell"
+irm https://get.rumptycloud.com/install.ps1 | iex
+```
+
 Follow Other install options on the same tab for other ways to install. Sign-in and every other command are in the [Rumpty CLI](/cli/introduction) docs.
 
 ## Connect to a VM
