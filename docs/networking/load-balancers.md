@@ -2,7 +2,7 @@
 id: load-balancers
 title: Load Balancers
 sidebar_label: Load balancers
-description: Put 1 to 10 VMs behind one HTTPS address with health checks, sticky sessions and IP allow rules. HTTP, HTTPS and gRPC, $2 a month.
+description: Put 1 to 10 VMs behind one HTTPS address with health checks, a choice of balancing algorithm, per-VM weights, sticky sessions and IP allow rules. HTTP, HTTPS and gRPC, $2 a month.
 ---
 
 # Load Balancers
@@ -32,7 +32,7 @@ If you only need one VM on a public URL, [exposing a port](/virtual-machines/set
 | **Protocols** | HTTP and HTTPS from clients. Your VMs receive plain HTTP or cleartext gRPC (h2c): TLS ends at the load balancer. |
 | **Address** | `<name>-<id>.rumptycloud.app`, HTTPS with an automatic certificate |
 | **Targets** | 1 to 10 VMs in the same workspace |
-| **Balancing** | Round robin across healthy VMs, or sticky sessions with a cookie |
+| **Balancing** | Round robin, least requests or source IP across healthy VMs, with per-VM [weights](#algorithm-slow-start-and-weights) and optional slow start. Or sticky sessions with a cookie. |
 | **Health checks** | HTTP path or TCP connect |
 | **Access** | Everyone, or only the IP ranges you allow |
 | **Price** | $2/month, billed hourly |
@@ -51,23 +51,24 @@ Not available yet: TCP or UDP forwarding, dedicated IP addresses, and custom dom
 2. Enter a **name**. It becomes part of the address, so use lowercase letters, digits and hyphens (up to 40 characters). Names are unique in a workspace and can't be changed later.
 3. Pick the **VMs** to send traffic to.
 4. Enter the **port** your app listens on inside each VM, and choose the protocol: **HTTP**, or **gRPC** for gRPC services.
-5. Optionally set the [health check](#health-checks), turn on [sticky sessions](#sticky-sessions), or add [allowed IP ranges](#allowed-ip-ranges).
+5. Optionally set the [health check](#health-checks), pick an [algorithm and slow start](#algorithm-slow-start-and-weights) under **Load balancing**, turn on [sticky sessions](#sticky-sessions), or add [allowed IP ranges](#allowed-ip-ranges).
 6. Click **Create**.
 
 The load balancer shows **Pending** while it is being set up and **Ready** once its routing is live. Open its address to check it. If it shows **Failed**, the detail page shows why.
 
-From the detail page you can add or remove VMs, change the port, protocol, health check, sticky sessions and allowed IP ranges, and delete the load balancer. Each change shows **Pending** until it is live. You can't start another change while one is pending, but you can always delete. A deleted load balancer shows **Deleting** until its address is removed.
+From the detail page you can add or remove VMs, change each VM's weight, change the port, protocol, health check, algorithm, slow start, sticky sessions and allowed IP ranges, and delete the load balancer. Each change shows **Pending** until it is live. You can't start another change while one is pending, but you can always delete. A deleted load balancer shows **Deleting** until its address is removed.
 
 ## Add or remove VMs
 
 A new load balancer, or one whose VMs were all removed or deleted, answers every request with a short page saying it has no VMs yet (HTTP 503). Nothing is broken: add a VM and traffic starts reaching it once it passes its [health check](#health-checks), about 30 seconds with the default settings.
 
-**In the console:** open **Networking & Security → Load Balancers**, click the load balancer, and in the **Targets** card click **Add VMs**, choose up to 10 VMs and confirm. To take a VM out, click **Remove target** next to it.
+**In the console:** open **Networking & Security → Load Balancers**, click the load balancer, and in the **Targets** card click **Add VMs**, choose up to 10 VMs, optionally set a **Weight**, and confirm. To take a VM out, click **Remove target** next to it.
 
 **With the CLI:**
 
 ```bash
 rumpty lb add-target web web-1 web-2
+rumpty lb add-target web web-3 --weight 3
 rumpty lb remove-target web web-2
 ```
 
@@ -81,7 +82,9 @@ The [Rumpty CLI](/cli/introduction) manages load balancers with `rumpty load-bal
 rumpty lb create web --vm web-1 --vm web-2 --port 8080 --health-path /healthz
 rumpty lb ls
 rumpty lb add-target web web-3
+rumpty lb update-target web web-3 --weight 3
 rumpty lb update web --sticky --allow 203.0.113.0/24
+rumpty lb update web --sticky=false --algorithm least_requests --slow-start 30
 rumpty lb delete web
 ```
 
@@ -130,11 +133,40 @@ The load balancer also watches real traffic: a VM that returns 5 `5xx` responses
 
 **gRPC services always use a TCP check.** HTTP health checks can't talk to gRPC servers, so for a gRPC load balancer the check only confirms the port accepts connections. If you need a deeper check, serve a small HTTP health endpoint on another port and keep the TCP check on the gRPC port.
 
+## Algorithm, slow start and weights
+
+The **algorithm** decides which healthy VM gets each request:
+
+| Algorithm | How it picks a VM |
+|---|---|
+| `round_robin` (default) | Takes turns across the VMs, in proportion to their weights. |
+| `least_requests` | Sends each request to the VM with the fewest requests in flight. Good when some requests take much longer than others. |
+| `source_ip` | Keeps each client IP on the same VM while the set of VMs doesn't change. Adding, removing or losing a VM moves some clients. |
+
+**Weights** give some VMs a bigger share of traffic, for example a VM with more CPU and memory. Each VM has a weight from 1 to 100, and gets traffic in proportion to it: next to two VMs with weight 1, a VM with weight 2 gets about half of the requests. New VMs start at weight 1, and a VM keeps its weight when you change the other targets. With `source_ip`, the split also depends on how many different client IPs you have.
+
+**Slow start** ramps traffic up gradually to a VM that has just become healthy, such as a VM you just added or one that recovered, instead of sending it its full share at once. This gives apps that warm caches or JIT-compile on start time to settle. Set it from 0 (off, the default) to 300 seconds. It works with `round_robin` and `least_requests`, not with `source_ip` or sticky sessions.
+
+**In the console:** set **Algorithm** and **Slow start (seconds)** under **Load balancing** when you create the load balancer or in its settings. Each VM's weight is in the **Weight** column of the **Targets** card.
+
+**With the CLI:**
+
+```bash
+rumpty lb create web --vm web-1,web-2 -p 8080 --algorithm least_requests --slow-start 30
+rumpty lb update web --algorithm source_ip --slow-start 0
+rumpty lb add-target web web-3 --weight 3
+rumpty lb update-target web web-1 --weight 2
+```
+
+See [Manage Load Balancers](/cli/load-balancer#algorithm-and-slow-start) for every flag.
+
 ## Sticky sessions
 
 By default each request can go to any healthy VM. Turn on **sticky sessions** to keep a client on the same VM: the load balancer sets a cookie named `rumpty-lb`, and requests carrying it go to the same VM.
 
 The cookie lasts 300 seconds and is not renewed while the client is active, so a client is pinned for at most 5 minutes before it may move to another VM. Adding or removing VMs, or a VM becoming unhealthy or recovering, also moves some clients. Clients that don't keep cookies, such as most API clients and scripts, are not pinned.
+
+Sticky sessions work only with `round_robin` and without slow start. In the console, turning them on switches the algorithm to **Round robin** and turns slow start off. With the CLI, set both in the same command if needed: `rumpty lb update web --sticky --algorithm round_robin --slow-start 0`. To use another algorithm or slow start, turn sticky sessions off first.
 
 Sticky sessions reduce how often clients move between VMs; they don't stop it. If your app keeps sessions in memory, store them in a shared database or cache instead.
 

@@ -35,9 +35,10 @@ View: rumpty lb get web --ws my-workspace
 | `rumpty lb update <load-balancer>` | Change settings or replace the targets |
 | `rumpty lb add-target <load-balancer> <vm>...` | Send traffic to more VMs |
 | `rumpty lb remove-target <load-balancer> <vm>` | Stop sending traffic to a VM |
+| `rumpty lb update-target <load-balancer> <vm> --weight <n>` | Change how much traffic a VM gets |
 | `rumpty lb delete <load-balancer>` (alias `rm`) | Delete a load balancer |
 
-Load balancers and VMs can be given by name or UID. `create`, `update`, `add-target`, `remove-target` and `delete` wait until the change is live, for up to 10 minutes.
+Load balancers and VMs can be given by name or UID. `create`, `update`, `add-target`, `remove-target`, `update-target` and `delete` wait until the change is live, for up to 10 minutes.
 
 ## List and inspect
 
@@ -48,7 +49,7 @@ rumpty lb get web
 rumpty lb get web -o json
 ```
 
-`ls` shows each load balancer's name, status, protocol, port, targets and URL. `get` adds the live health (how many targets are taking traffic right now), the health check, sticky sessions, allowed IPs, the last failure if there is one, and a table of targets with each VM's health and status. The JSON output of `get` doesn't include health; use `rumpty lb traffic -o json` for that.
+`ls` shows each load balancer's name, status, protocol, port, targets and URL. `get` adds the live health (how many targets are taking traffic right now), the health check, algorithm, slow start, sticky sessions, allowed IPs, the last failure if there is one, and a table of targets with each VM's health, status and weight. The JSON output of `get` doesn't include health; use `rumpty lb traffic -o json` for that.
 
 | Flag | Description |
 |------|-------------|
@@ -91,6 +92,7 @@ rumpty lb create web --vm web-1 --vm web-2 --port 8080
 rumpty lb create web --vm web-1,web-2 -p 8080 --health-path /healthz --sticky
 rumpty lb create api --vm api-1 --port 50051 --protocol grpc
 rumpty lb create admin --vm admin-1 --port 3000 --allow 203.0.113.0/24
+rumpty lb create web --vm web-1,web-2 -p 8080 --algorithm least_requests --slow-start 30
 ```
 
 The name becomes part of the address, `https://<name>-<id>.rumptycloud.app`. `--vm` and `--port` are required. The app in each VM must listen on `0.0.0.0:<port>`.
@@ -106,10 +108,14 @@ The name becomes part of the address, `https://<name>-<id>.rumptycloud.app`. `--
 | `--health-timeout` | Seconds before a health check fails, at most the interval. Default 5 |
 | `--healthy-threshold` | Passing checks before a VM gets traffic again, 1 to 10. Default 3 |
 | `--unhealthy-threshold` | Failing checks before a VM is taken out, 1 to 10. Default 3 |
-| `--sticky` | Pin each client to one VM with a cookie (`rumpty-lb`, 300 seconds) |
+| `--algorithm` | How requests are spread: `round_robin` (default), `least_requests` or `source_ip`. See [Algorithm and slow start](#algorithm-and-slow-start) |
+| `--slow-start` | Seconds to ramp up traffic to a VM that just became healthy, `0` (off, the default) to `300`. `round_robin` and `least_requests` only, not with `--sticky` |
+| `--sticky` | Pin each client to one VM with a cookie (`rumpty-lb`, 300 seconds). Only with `round_robin` |
 | `--allow` | Client CIDR allowed to connect. Repeat it or separate with commas. Leave it out to allow everyone |
 
 The sticky cookie name and lifetime are fixed; there are no flags to change them.
+
+Every VM added with `create` starts with weight 1. Use [`update-target`](#change-a-vms-weight) to change it.
 
 ## Update
 
@@ -117,25 +123,66 @@ The sticky cookie name and lifetime are fixed; there are no flags to change them
 rumpty lb update web --health-path /ready --health-interval 5
 rumpty lb update web --vm web-1 --vm web-2 --vm web-3
 rumpty lb update web --sticky=false
+rumpty lb update web --algorithm source_ip --slow-start 0
 rumpty lb update web --allow 203.0.113.0/24 --allow 198.51.100.7/32
 rumpty lb update web --allow-all
 ```
 
 `update` takes the same flags as `create`, and changes only the settings you pass. The name can't be changed.
 
-- `--vm` replaces the whole target list. Use `add-target` and `remove-target` to change one VM at a time.
+- `--vm` replaces the whole target list. Use `add-target` and `remove-target` to change one VM at a time, and `update-target` to change a VM's weight. VMs that stay in the list keep their weight; new ones get weight 1.
 - `--sticky` turns sticky sessions on; `--sticky=false` turns them off.
 - `--allow` replaces the allow list. `--allow-all` clears it so every client can connect. You can't pass both.
+
+## Algorithm and slow start
+
+```bash
+rumpty lb update web --algorithm least_requests --slow-start 30
+rumpty lb update web --algorithm source_ip --slow-start 0
+```
+
+| `--algorithm` | How it picks a VM |
+|---|---|
+| `round_robin` (default) | Takes turns across the healthy VMs, in proportion to their weights |
+| `least_requests` | Sends each request to the VM with the fewest requests in flight |
+| `source_ip` | Keeps each client IP on the same VM while the set of VMs doesn't change |
+
+`--slow-start` ramps traffic up over that many seconds to a VM that has just become healthy, instead of sending it its full share at once. `0` turns it off.
+
+The CLI checks the flags you pass together, and the API checks the result against the current settings:
+
+- `--sticky` needs `round_robin`. To turn sticky sessions on for a load balancer that uses another algorithm, pass `--sticky --algorithm round_robin` (and `--slow-start 0` if slow start is on).
+- `--slow-start` above 0 needs `round_robin` or `least_requests`, without sticky sessions. To switch to `source_ip` while slow start is on, pass `--algorithm source_ip --slow-start 0`.
+
+See [Algorithm, slow start and weights](/networking/load-balancers#algorithm-slow-start-and-weights) for when to use each.
 
 ## Add and remove VMs
 
 ```bash
 rumpty lb add-target web web-3
 rumpty lb add-target web web-3 web-4
+rumpty lb add-target web web-5 --weight 3
 rumpty lb remove-target web web-1
 ```
 
 VMs that are already targets are skipped. A load balancer can have at most 10 targets. Removing a VM doesn't change the VM itself.
+
+| Flag | Description |
+|------|-------------|
+| `--weight` | Share of traffic for the added VMs, 1 to 100 (default 1). It applies to every VM in the command and doesn't change VMs that are already targets |
+
+## Change a VM's weight
+
+```bash
+rumpty lb update-target web web-3 --weight 3
+rumpty lb update-target web web-1 --weight 1
+```
+
+Each VM gets a share of traffic in proportion to its weight. With `web-1` at weight 1 and `web-3` at weight 3, `web-3` gets about three requests for every one `web-1` gets. The VM must already be a target; use `add-target` to add it first. The command waits until the change is live, and `rumpty lb get` shows each target's weight.
+
+| Flag | Description |
+|------|-------------|
+| `--weight` | Share of traffic for this VM, 1 to 100 (required) |
 
 ## Delete
 
