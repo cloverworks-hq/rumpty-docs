@@ -1,7 +1,7 @@
 ---
 title: "Deployments"
 sidebar_label: Overview
-description: "Deployments build and run your application from a Git repository."
+description: "Deployments build and run your application from a Git repository or from an uploaded source archive."
 custom_edit_url: null
 ---
 
@@ -9,11 +9,17 @@ custom_edit_url: null
 
 import {MethodBadge} from '@site/src/components/ApiReference';
 
-Deployments build and run your application from a Git repository. Point a deployment at a
-repository and branch, pick a plan, and RumptyCloud builds a container image (with Railpack or
-your Dockerfile), runs it, and serves it over HTTPS on a `rumptycloud.app` hostname. You can
-add custom domains, environment variables, a persistent volume, scale-to-zero and
-autoscaling.
+Deployments build and run your application from a Git repository or from an uploaded source
+archive. Point a deployment at a repository and branch (or upload a folder), pick a plan, and
+RumptyCloud builds a container image (with Railpack or your Dockerfile), runs it, and serves
+it over HTTPS on a `rumptycloud.app` hostname. You can add custom domains, environment
+variables, a persistent volume, scale-to-zero and autoscaling.
+
+To deploy a folder without Git, upload it as a `.tar.gz` source: see
+[Register a deployment source](/api/deployments/register-a-deployment-source).
+
+Each running instance is billed at the plan rate. `min_replicas` and `max_replicas` set how
+many instances run (up to 5).
 
 Every build or rollout is a **run**. Runs keep their build logs and, while the image is
 retained, can be redeployed later to roll back.
@@ -47,6 +53,9 @@ about a minute.
 | <MethodBadge method={"GET"} /> [`/v1/deployments/plans`](/api/deployments/list-deployment-plans) | List deployment plans |
 | <MethodBadge method={"GET"} /> [`/v1/deployments`](/api/deployments/list-deployments) | List deployments |
 | <MethodBadge method={"POST"} /> [`/v1/deployments`](/api/deployments/create-a-deployment) | Create a deployment |
+| <MethodBadge method={"POST"} /> [`/v1/deployments/sources`](/api/deployments/register-a-deployment-source) | Register a deployment source |
+| <MethodBadge method={"POST"} /> [`/v1/deployments/sources/{source_uid}/complete`](/api/deployments/complete-a-deployment-source) | Complete a deployment source |
+| <MethodBadge method={"GET"} /> [`/v1/deployments/sources/{source_uid}/download`](/api/deployments/download-a-deployment-source) | Download a deployment source |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/summary`](/api/deployments/get-the-deployment-summary) | Get the deployment summary |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/free-quota`](/api/deployments/get-the-free-app-quota) | Get the free app quota |
 | <MethodBadge method={"GET"} /> [`/v1/deployments/activity`](/api/deployments/list-deployment-activity) | List deployment activity |

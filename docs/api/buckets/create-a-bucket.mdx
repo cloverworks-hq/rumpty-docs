@@ -165,6 +165,12 @@ Lifecycle state. Uploads, access keys, CORS and settings changes need `ready`.
 
 </Param>
 
+<Param name={"managed"} type={"boolean"} required>
+
+`true` for buckets RumptyCloud creates and uses itself, such as `rumpty-deploy-sources`. They are read-only for you: uploads, object deletes, settings and allowed-origin changes, creating access keys with `write` or `delete` permission, and deleting the bucket return `403`.
+
+</Param>
+
 <Param name={"public_base_url"} type={"string"} required>
 
 Base URL recorded for the bucket on the public assets host. Use each object's `public_url` or `read_url` to fetch objects, rather than building URLs from this value.
@@ -370,6 +376,12 @@ Lifecycle state. Uploads, access keys, CORS and settings changes need `ready`.
 
 </Param>
 
+<Param name={"managed"} type={"boolean"} required>
+
+`true` for buckets RumptyCloud creates and uses itself, such as `rumpty-deploy-sources`. They are read-only for you: uploads, object deletes, settings and allowed-origin changes, creating access keys with `write` or `delete` permission, and deleting the bucket return `403`.
+
+</Param>
+
 <Param name={"public_base_url"} type={"string"} required>
 
 Base URL recorded for the bucket on the public assets host. Use each object's `public_url` or `read_url` to fetch objects, rather than building URLs from this value.
@@ -512,7 +524,7 @@ Path of the operation's progress event stream.
 
 | Status | Meaning |
 |---|---|
-| `400` | Validation failed. Possible messages: `invalid request` (malformed JSON or missing `name`), `name is required` (blank after trimming), `visibility must be public or private`. |
+| `400` | Validation failed. Possible messages: `invalid request` (malformed JSON or missing `name`), `name is required` (blank after trimming), `visibility must be public or private`, `"<name>" is reserved for Rumpty; choose another name` (any name whose slug is `rumpty-deploy-sources`). |
 | `401` | The API key is missing, invalid, expired or revoked. |
 | `402` | The account is past due, so new paid resources cannot be created. |
 | `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
@@ -601,6 +613,7 @@ result = response.json()
       "slug": "marketing-assets",
       "status": "provisioning",
       "visibility": "public",
+      "managed": false,
       "public_base_url": "https://assets.rumptycloud.com/projects/019a1111-2222-7333-8444-555566667777/marketing-assets",
       "s3_bucket_name": "assets-acme-6c7d8e",
       "key_prefix": "projects/019a1111-2222-7333-8444-555566667777/marketing-assets",

@@ -25,6 +25,15 @@ To upload a file, use three steps:
 For direct S3 access from your own tools, create a
 [bucket access key](/api/buckets/create-a-bucket-access-key).
 
+Buckets with `managed: true` are created and used by RumptyCloud, for example
+`rumpty-deploy-sources`, which holds
+[uploaded deployment sources](/api/deployments/register-a-deployment-source). You can list
+and read their objects, and create access keys with only `read` and `list`. Uploads, object
+deletes, settings and allowed-origin changes, creating access keys with `write` or `delete`
+permission, and deleting the bucket return `403` with
+`this bucket is managed by Rumpty and can't be changed; it is read-only`. You cannot create a bucket
+whose slug is `rumpty-deploy-sources`.
+
 The first 10 GiB of file storage per account is free. Uploads that would go over the free
 allowance are rejected while billing for storage is not enabled.
 

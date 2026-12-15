@@ -28,9 +28,15 @@ wakes a sleeping (`idle`) deployment's status back to `active`.
 Rules enforced:
 
 - A persistent volume can be added, and its size can only grow. Once created it cannot be
-  removed. A volume limits the app to one replica and is incompatible with preview apps.
-- Scale-to-zero needs `min_replicas` of `1`. Free plans always scale to zero and run one
-  replica, so sending `scale_to_zero_enabled: false` on a Free plan is rejected.
+  removed. A volume limits the app to one instance (`max_replicas` of `1`) and is
+  incompatible with preview apps.
+- Scaling fields you leave out keep their stored values, and the combined result is
+  checked: `min_replicas` cannot exceed `max_replicas`, and scale-to-zero needs
+  `min_replicas` of `1`.
+- Free plans always sleep when idle and run one instance, so sending
+  `scale_to_zero_enabled: false` or `max_replicas` above `1` on a Free plan is rejected.
+- Each running instance is billed at the plan rate. Scaling changes apply on the next
+  deploy.
 - Component deployments of one-click apps cannot scale to zero.
 - Preview apps need a GitHub repository (`git_repo_full_name`).
 - For GitHub App repositories, a changed `branch` or `root_directory` is checked against
@@ -39,6 +45,10 @@ Rules enforced:
 To change the plan, use [Change a deployment plan](/api/deployments/change-a-deployment-plan).
 The response is the updated deployment without `last_run_status`, so `display_status`
 equals `status`.
+
+Clients that apply a `rumpty.toml` send `X-Rumpty-Config-Source: rumpty.toml`. The
+settings in that request then become the deployment's `config_managed_fields.settings`
+(replacing the previous list), so the console can show them as set by the file.
 
 ## Authentication
 
@@ -60,6 +70,12 @@ Slug of the workspace the request acts on. You can also pass it as the `workspac
 
 </Param>
 
+<Param name={"X-Rumpty-Config-Source"} type={"string"} enumValues={["rumpty.toml"]}>
+
+Send `rumpty.toml` when the values come from a `rumpty.toml`, so they are recorded in `config_managed_fields`. Any other value is rejected.
+
+</Param>
+
 ## Request body
 
 <Param name={"branch"} type={"string"}>
@@ -77,6 +93,18 @@ Folder inside the repository to build from. Must be relative and stay inside the
 <Param name={"app_type"} type={"string"} enumValues={["service","static"]}>
 
 `service` or `static` (aliases `backend`, `api`, `frontend` and `web` are accepted).
+
+</Param>
+
+<Param name={"build_method"} type={"string"} enumValues={["railpack","auto","dockerfile"]}>
+
+`railpack` (or `auto`, stored as `railpack`) detects the language and builds automatically. `dockerfile` builds with the Dockerfile at `dockerfile_path`.
+
+</Param>
+
+<Param name={"dockerfile_path"} type={"string"} constraints={"max length 255"}>
+
+Path of the Dockerfile, relative to `root_directory`. Same rules as on create. Empty resets it to `Dockerfile`.
 
 </Param>
 
@@ -142,31 +170,31 @@ Volume size in GiB. Can only grow.
 
 <Param name={"scale_to_zero_enabled"} type={"boolean"}>
 
-Let the app sleep when idle.
+Let the app sleep when idle. Cannot be `false` on a Free plan.
 
 </Param>
 
 <Param name={"scale_to_zero_idle_minutes"} type={"integer"} constraints={"min 1 · max 1440"}>
 
-Idle minutes before the app sleeps. `0` means 5.
+Idle minutes before the app sleeps, from 1 to 1440. `0` means 5. Only checked when scale-to-zero is on.
 
 </Param>
 
 <Param name={"min_replicas"} type={"integer"} constraints={"min 1 · max 5"}>
 
-Instances always running.
+Minimum number of instances, from 1 to 5. Must not exceed `max_replicas`, and must be `1` when scale-to-zero is on. `0` means 1.
 
 </Param>
 
 <Param name={"max_replicas"} type={"integer"} constraints={"min 1 · max 5"}>
 
-Autoscaling upper bound.
+Maximum number of instances, from 1 to 5. Must be `1` with a persistent volume or on a Free plan. Each running instance is billed at the plan rate. `0` means 1.
 
 </Param>
 
 <Param name={"target_request_rate"} type={"integer"} constraints={"min 1 · max 10000"}>
 
-Requests per second per replica before scaling out.
+Requests per second per instance, from 1 to 10000, above which another instance is added. `0` means 100.
 
 </Param>
 
@@ -249,19 +277,19 @@ Whole vCPU count of the plan. Coarse; prefer `cpu_limit_millis`.
 
 <Param name={"cpu_limit_millis"} type={"integer"}>
 
-CPU limit per replica in millicores.
+CPU limit per instance in millicores.
 
 </Param>
 
 <Param name={"memory_mib"} type={"integer"}>
 
-Memory limit per replica in MiB.
+Memory limit per instance in MiB.
 
 </Param>
 
 <Param name={"monthly_price_cents"} type={"integer"}>
 
-Plan price per month per replica, in cents. Omitted for free plans.
+Plan price per month per instance, in cents. Omitted for free plans.
 
 </Param>
 
@@ -291,7 +319,13 @@ Present on Free plans with the per-account allowance.
 
 <Param name={"repo_url"} type={"string"} required>
 
-Git repository the deployment builds from. Empty for one-click app components, which run a prebuilt image.
+Git repository the deployment builds from. Empty for deployments built from uploaded sources and for one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"source_type"} type={"string"} enumValues={["archive"]}>
+
+`archive` when the deployment builds from uploaded sources (created with `source_uid`). Omitted for Git deployments and one-click app components.
 
 </Param>
 
@@ -315,7 +349,7 @@ GitHub repository ID.
 
 <Param name={"branch"} type={"string"} required>
 
-Branch that is built.
+Branch that is built. Empty for deployments built from uploaded sources unless one was set.
 
 </Param>
 
@@ -334,6 +368,12 @@ Kind of app.
 <Param name={"build_method"} type={"string"} required enumValues={["railpack","dockerfile","image"]}>
 
 How the image is built. `image` is used by one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"dockerfile_path"} type={"string"} required>
+
+Path of the Dockerfile relative to `root_directory`, used when `build_method` is `dockerfile`. Always present; `Dockerfile` unless set.
 
 </Param>
 
@@ -451,43 +491,43 @@ Size of the persistent volume(s) in GiB. Omitted without a volume.
 
 <Param name={"scale_to_zero_enabled"} type={"boolean"}>
 
-Present and `true` when the app sleeps when idle.
+Present and `true` when the app sleeps when idle. Always on for Free plans.
 
 </Param>
 
 <Param name={"scale_to_zero_idle_minutes"} type={"integer"}>
 
-Idle minutes before the app sleeps.
+Idle minutes before the app sleeps, from 1 to 1440 (default 5).
 
 </Param>
 
 <Param name={"min_replicas"} type={"integer"}>
 
-Instances always running.
+Minimum number of instances, from 1 to 5 (default 1). Omitted when unset.
 
 </Param>
 
 <Param name={"max_replicas"} type={"integer"}>
 
-Autoscaling upper bound.
+Maximum number of instances, from 1 to 5 (default 1). Each running instance is billed at the plan rate. Omitted when unset.
 
 </Param>
 
 <Param name={"target_request_rate"} type={"integer"}>
 
-Requests per second per replica before scaling out.
+Requests per second per instance, from 1 to 10000 (default 100), above which another instance is added. Omitted when unset.
 
 </Param>
 
 <Param name={"current_replicas"} type={"integer"}>
 
-Replicas the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
+Instances the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
 
 </Param>
 
 <Param name={"running_replicas"} type={"integer"}>
 
-Replicas serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
+Instances serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
 
 </Param>
 
@@ -585,6 +625,31 @@ Next automatic attempt. Only while `paused`.
 
 </Param>
 
+<Param name={"config_managed_fields"} type={"object"}>
+
+What `rumpty.toml` set on its last apply: on each Git deploy (push, manual deploy or
+redeploy) of a GitHub App deployment, or through requests sent with
+`X-Rumpty-Config-Source: rumpty.toml`. The console shows these as set in the file.
+Both lists are cleared by the next Git deploy once the repository has no `rumpty.toml`.
+
+<ParamChildren label={"attributes"}>
+
+<Param name={"settings"} type={"array of strings"} required>
+
+Setting names, as used by [Update a deployment](/api/deployments/update-a-deployment).
+
+</Param>
+
+<Param name={"env"} type={"array of strings"} required>
+
+Keys of plain environment variables managed by the file. A key removed from `[env]` is deleted on the next Git deploy; secrets and other variables are never touched.
+
+</Param>
+
+</ParamChildren>
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -593,7 +658,7 @@ Next automatic attempt. Only while `paused`.
 
 | Status | Meaning |
 |---|---|
-| `400` | Validation failed. Examples: `invalid request`, `branch is required`, `invalid port number`, `artifact_retention must be between 0 (keep all) and 50`, `connect GitHub before enabling preview apps`, `the persistent volume cannot be removed once created`, `volume size can only grow: this deployment already has 10 GiB`, `min_replicas cannot exceed max_replicas`, `one-click apps cannot scale to zero; they stay always on`. |
+| `400` | Validation failed. Examples: `invalid request`, `branch is required`, `invalid port number`, `artifact_retention must be between 0 (keep all) and 50`, `connect GitHub before enabling preview apps`, `the persistent volume cannot be removed once created`, `volume size can only grow: this deployment already has 10 GiB`, `min_replicas must be between 1 and 5`, `max_replicas must be between 1 and 5`, `min_replicas cannot exceed max_replicas`, `deployments with a persistent volume cannot scale beyond 1 replica`, `deployments with a persistent volume cannot scale beyond 1 replica; lower max_replicas to 1 first`, `scale to zero requires min_replicas of 1: ...`, `scale_to_zero_idle_minutes must be between 1 and 1440`, `target_request_rate must be between 1 and 10000`, `the Free plan always scales to zero when idle; switch to Tiny or a larger plan to keep the app always on`, `the Free plan runs a single instance; switch to a paid plan to scale out`, `one-click apps cannot scale to zero; they stay always on`, `build_method must be auto, railpack or dockerfile`, `dockerfile_path must be a relative path inside the root directory, ...`, `X-Rumpty-Config-Source must be "rumpty.toml"`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
 | `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
 | `404` | The resource does not exist or you cannot access it. |
@@ -611,6 +676,7 @@ Errors use the [standard error format](/api#errors).
 curl -X PATCH "https://api.rumptycloud.com/v1/deployments/019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f" \
   -H "Authorization: Bearer $RUMPTY_TOKEN" \
   -H "X-Workspace-Slug: acme" \
+  -H "X-Rumpty-Config-Source: value" \
   -H "Content-Type: application/json" \
   -d '{
   "branch": "release",
@@ -629,6 +695,7 @@ const response = await fetch("https://api.rumptycloud.com/v1/deployments/019a9a1
   headers: {
     Authorization: `Bearer ${process.env.RUMPTY_TOKEN}`,
     "X-Workspace-Slug": "acme",
+    "X-Rumpty-Config-Source": "value",
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
@@ -651,7 +718,7 @@ import requests
 
 response = requests.patch(
     "https://api.rumptycloud.com/v1/deployments/019a9a10-3b4c-7d5e-8f60-1a2b3c4d5e6f",
-    headers={"Authorization": f"Bearer {os.environ['RUMPTY_TOKEN']}", "X-Workspace-Slug": "acme"},
+    headers={"Authorization": f"Bearer {os.environ['RUMPTY_TOKEN']}", "X-Workspace-Slug": "acme", "X-Rumpty-Config-Source": "value"},
     json={
         "branch": "release",
         "health_check_path": "/healthz",
@@ -688,6 +755,7 @@ result = response.json()
     "branch": "release",
     "app_type": "service",
     "build_method": "railpack",
+    "dockerfile_path": "Dockerfile",
     "health_check_path": "/healthz",
     "port": 3000,
     "auto_deploy_enabled": true,

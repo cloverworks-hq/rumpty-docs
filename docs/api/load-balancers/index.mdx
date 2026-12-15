@@ -11,7 +11,10 @@ import {MethodBadge} from '@site/src/components/ApiReference';
 
 A load balancer puts 1 to 10 of your VMs behind one HTTPS address,
 `https://<name>-<id>.<domain>`. Requests are spread across the VMs that pass the health
-check, round robin by default or pinned to one VM with a cookie when sticky sessions are on.
+check, round robin by default, to the VM with the fewest active requests (`least_requests`),
+by client IP (`source_ip`), or pinned to one VM with a cookie when sticky sessions are on.
+Targets can be weighted to send some VMs more traffic, and slow start ramps traffic up
+gradually to a VM that has just become healthy.
 HTTP and gRPC backends are supported. You can limit which client IPs may connect with
 `allowed_cidrs`.
 
@@ -38,4 +41,5 @@ from every load balancer automatically.
 | <MethodBadge method={"GET"} /> [`/v1/load-balancers/{uid}/traffic`](/api/load-balancers/get-load-balancer-traffic) | Get load balancer traffic |
 | <MethodBadge method={"GET"} /> [`/v1/load-balancers/{uid}/health`](/api/load-balancers/get-load-balancer-health) | Get load balancer health |
 | <MethodBadge method={"POST"} /> [`/v1/load-balancers/{uid}/targets`](/api/load-balancers/add-load-balancer-targets) | Add load balancer targets |
+| <MethodBadge method={"PATCH"} /> [`/v1/load-balancers/{uid}/targets/{vm_uid}`](/api/load-balancers/update-a-load-balancer-target) | Update a load balancer target |
 | <MethodBadge method={"DELETE"} /> [`/v1/load-balancers/{uid}/targets/{vm_uid}`](/api/load-balancers/remove-a-load-balancer-target) | Remove a load balancer target |

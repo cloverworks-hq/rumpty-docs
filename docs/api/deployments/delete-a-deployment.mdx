@@ -147,19 +147,19 @@ Whole vCPU count of the plan. Coarse; prefer `cpu_limit_millis`.
 
 <Param name={"cpu_limit_millis"} type={"integer"}>
 
-CPU limit per replica in millicores.
+CPU limit per instance in millicores.
 
 </Param>
 
 <Param name={"memory_mib"} type={"integer"}>
 
-Memory limit per replica in MiB.
+Memory limit per instance in MiB.
 
 </Param>
 
 <Param name={"monthly_price_cents"} type={"integer"}>
 
-Plan price per month per replica, in cents. Omitted for free plans.
+Plan price per month per instance, in cents. Omitted for free plans.
 
 </Param>
 
@@ -189,7 +189,13 @@ Present on Free plans with the per-account allowance.
 
 <Param name={"repo_url"} type={"string"} required>
 
-Git repository the deployment builds from. Empty for one-click app components, which run a prebuilt image.
+Git repository the deployment builds from. Empty for deployments built from uploaded sources and for one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"source_type"} type={"string"} enumValues={["archive"]}>
+
+`archive` when the deployment builds from uploaded sources (created with `source_uid`). Omitted for Git deployments and one-click app components.
 
 </Param>
 
@@ -213,7 +219,7 @@ GitHub repository ID.
 
 <Param name={"branch"} type={"string"} required>
 
-Branch that is built.
+Branch that is built. Empty for deployments built from uploaded sources unless one was set.
 
 </Param>
 
@@ -232,6 +238,12 @@ Kind of app.
 <Param name={"build_method"} type={"string"} required enumValues={["railpack","dockerfile","image"]}>
 
 How the image is built. `image` is used by one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"dockerfile_path"} type={"string"} required>
+
+Path of the Dockerfile relative to `root_directory`, used when `build_method` is `dockerfile`. Always present; `Dockerfile` unless set.
 
 </Param>
 
@@ -349,43 +361,43 @@ Size of the persistent volume(s) in GiB. Omitted without a volume.
 
 <Param name={"scale_to_zero_enabled"} type={"boolean"}>
 
-Present and `true` when the app sleeps when idle.
+Present and `true` when the app sleeps when idle. Always on for Free plans.
 
 </Param>
 
 <Param name={"scale_to_zero_idle_minutes"} type={"integer"}>
 
-Idle minutes before the app sleeps.
+Idle minutes before the app sleeps, from 1 to 1440 (default 5).
 
 </Param>
 
 <Param name={"min_replicas"} type={"integer"}>
 
-Instances always running.
+Minimum number of instances, from 1 to 5 (default 1). Omitted when unset.
 
 </Param>
 
 <Param name={"max_replicas"} type={"integer"}>
 
-Autoscaling upper bound.
+Maximum number of instances, from 1 to 5 (default 1). Each running instance is billed at the plan rate. Omitted when unset.
 
 </Param>
 
 <Param name={"target_request_rate"} type={"integer"}>
 
-Requests per second per replica before scaling out.
+Requests per second per instance, from 1 to 10000 (default 100), above which another instance is added. Omitted when unset.
 
 </Param>
 
 <Param name={"current_replicas"} type={"integer"}>
 
-Replicas the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
+Instances the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
 
 </Param>
 
 <Param name={"running_replicas"} type={"integer"}>
 
-Replicas serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
+Instances serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
 
 </Param>
 
@@ -483,6 +495,31 @@ Next automatic attempt. Only while `paused`.
 
 </Param>
 
+<Param name={"config_managed_fields"} type={"object"}>
+
+What `rumpty.toml` set on its last apply: on each Git deploy (push, manual deploy or
+redeploy) of a GitHub App deployment, or through requests sent with
+`X-Rumpty-Config-Source: rumpty.toml`. The console shows these as set in the file.
+Both lists are cleared by the next Git deploy once the repository has no `rumpty.toml`.
+
+<ParamChildren label={"attributes"}>
+
+<Param name={"settings"} type={"array of strings"} required>
+
+Setting names, as used by [Update a deployment](/api/deployments/update-a-deployment).
+
+</Param>
+
+<Param name={"env"} type={"array of strings"} required>
+
+Keys of plain environment variables managed by the file. A key removed from `[env]` is deleted on the next Git deploy; secrets and other variables are never touched.
+
+</Param>
+
+</ParamChildren>
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -536,6 +573,12 @@ Commit that was built, when known.
 <Param name={"commit_message"} type={"string"}>
 
 Commit message or label.
+
+</Param>
+
+<Param name={"source_uid"} type={"string"}>
+
+Uploaded source the run built (or, for a rollout without a build, the source of the image it reuses). Omitted for Git runs.
 
 </Param>
 
@@ -850,19 +893,19 @@ Whole vCPU count of the plan. Coarse; prefer `cpu_limit_millis`.
 
 <Param name={"cpu_limit_millis"} type={"integer"}>
 
-CPU limit per replica in millicores.
+CPU limit per instance in millicores.
 
 </Param>
 
 <Param name={"memory_mib"} type={"integer"}>
 
-Memory limit per replica in MiB.
+Memory limit per instance in MiB.
 
 </Param>
 
 <Param name={"monthly_price_cents"} type={"integer"}>
 
-Plan price per month per replica, in cents. Omitted for free plans.
+Plan price per month per instance, in cents. Omitted for free plans.
 
 </Param>
 
@@ -892,7 +935,13 @@ Present on Free plans with the per-account allowance.
 
 <Param name={"repo_url"} type={"string"} required>
 
-Git repository the deployment builds from. Empty for one-click app components, which run a prebuilt image.
+Git repository the deployment builds from. Empty for deployments built from uploaded sources and for one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"source_type"} type={"string"} enumValues={["archive"]}>
+
+`archive` when the deployment builds from uploaded sources (created with `source_uid`). Omitted for Git deployments and one-click app components.
 
 </Param>
 
@@ -916,7 +965,7 @@ GitHub repository ID.
 
 <Param name={"branch"} type={"string"} required>
 
-Branch that is built.
+Branch that is built. Empty for deployments built from uploaded sources unless one was set.
 
 </Param>
 
@@ -935,6 +984,12 @@ Kind of app.
 <Param name={"build_method"} type={"string"} required enumValues={["railpack","dockerfile","image"]}>
 
 How the image is built. `image` is used by one-click app components, which run a prebuilt image.
+
+</Param>
+
+<Param name={"dockerfile_path"} type={"string"} required>
+
+Path of the Dockerfile relative to `root_directory`, used when `build_method` is `dockerfile`. Always present; `Dockerfile` unless set.
 
 </Param>
 
@@ -1052,43 +1107,43 @@ Size of the persistent volume(s) in GiB. Omitted without a volume.
 
 <Param name={"scale_to_zero_enabled"} type={"boolean"}>
 
-Present and `true` when the app sleeps when idle.
+Present and `true` when the app sleeps when idle. Always on for Free plans.
 
 </Param>
 
 <Param name={"scale_to_zero_idle_minutes"} type={"integer"}>
 
-Idle minutes before the app sleeps.
+Idle minutes before the app sleeps, from 1 to 1440 (default 5).
 
 </Param>
 
 <Param name={"min_replicas"} type={"integer"}>
 
-Instances always running.
+Minimum number of instances, from 1 to 5 (default 1). Omitted when unset.
 
 </Param>
 
 <Param name={"max_replicas"} type={"integer"}>
 
-Autoscaling upper bound.
+Maximum number of instances, from 1 to 5 (default 1). Each running instance is billed at the plan rate. Omitted when unset.
 
 </Param>
 
 <Param name={"target_request_rate"} type={"integer"}>
 
-Requests per second per replica before scaling out.
+Requests per second per instance, from 1 to 10000 (default 100), above which another instance is added. Omitted when unset.
 
 </Param>
 
 <Param name={"current_replicas"} type={"integer"}>
 
-Replicas the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
+Instances the app runs when awake. Each is billed at the plan rate while the app is active. Keeps its value while the app sleeps, so it wakes at the same size; use `running_replicas` for what is serving now.
 
 </Param>
 
 <Param name={"running_replicas"} type={"integer"}>
 
-Replicas serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
+Instances serving right now. `0` while the app is asleep (`idle`), building its first release, `failed` or `paused`.
 
 </Param>
 
@@ -1186,6 +1241,31 @@ Next automatic attempt. Only while `paused`.
 
 </Param>
 
+<Param name={"config_managed_fields"} type={"object"}>
+
+What `rumpty.toml` set on its last apply: on each Git deploy (push, manual deploy or
+redeploy) of a GitHub App deployment, or through requests sent with
+`X-Rumpty-Config-Source: rumpty.toml`. The console shows these as set in the file.
+Both lists are cleared by the next Git deploy once the repository has no `rumpty.toml`.
+
+<ParamChildren label={"attributes"}>
+
+<Param name={"settings"} type={"array of strings"} required>
+
+Setting names, as used by [Update a deployment](/api/deployments/update-a-deployment).
+
+</Param>
+
+<Param name={"env"} type={"array of strings"} required>
+
+Keys of plain environment variables managed by the file. A key removed from `[env]` is deleted on the next Git deploy; secrets and other variables are never touched.
+
+</Param>
+
+</ParamChildren>
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -1239,6 +1319,12 @@ Commit that was built, when known.
 <Param name={"commit_message"} type={"string"}>
 
 Commit message or label.
+
+</Param>
+
+<Param name={"source_uid"} type={"string"}>
+
+Uploaded source the run built (or, for a rollout without a build, the source of the image it reuses). Omitted for Git runs.
 
 </Param>
 
@@ -1549,6 +1635,7 @@ result = response.json()
       "branch": "main",
       "app_type": "service",
       "build_method": "railpack",
+      "dockerfile_path": "Dockerfile",
       "port": 3000,
       "auto_deploy_enabled": true,
       "security_scan_enabled": true,
@@ -1586,6 +1673,7 @@ result = response.json()
       "branch": "main",
       "app_type": "service",
       "build_method": "railpack",
+      "dockerfile_path": "Dockerfile",
       "port": 3000,
       "auto_deploy_enabled": true,
       "security_scan_enabled": true,

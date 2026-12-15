@@ -30,6 +30,12 @@ expiry.
 Each optional email also carries a link (and a `List-Unsubscribe` header) that switches off
 just its own category without signing in.
 
+`low_balance_threshold_cents` is the wallet balance, in USD cents like the wallet's
+`balance_cents`, at or below which the low balance email is sent after a billing cycle is
+paid from the wallet. It is `null` until you set your own, and
+`low_balance_threshold_default_cents` applies. A `null` default means the low balance email
+is only sent to people who set their own threshold.
+
 ## Authentication
 
 Send your [API key](/api#authentication) as `Authorization: Bearer <token>`.
@@ -89,6 +95,18 @@ One sentence on which emails this covers.
 </Param>
 
 </ParamChildren>
+
+</Param>
+
+<Param name={"low_balance_threshold_cents"} type={"integer | null"} required>
+
+Your own threshold, the wallet balance in USD cents at or below which the low balance email is sent to you. `null` when you use the default.
+
+</Param>
+
+<Param name={"low_balance_threshold_default_cents"} type={"integer | null"} required>
+
+The threshold used when yours is `null`. `null` when no low balance email is sent by default.
 
 </Param>
 
@@ -203,7 +221,9 @@ result = response.json()
         "description": "Notes from the founder and campaign credit announcements.",
         "enabled": false
       }
-    ]
+    ],
+    "low_balance_threshold_cents": 2000,
+    "low_balance_threshold_default_cents": 500
   }
 }
 ```

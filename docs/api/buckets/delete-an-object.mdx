@@ -69,7 +69,7 @@ Human-readable status message.
 | Status | Meaning |
 |---|---|
 | `401` | The API key is missing, invalid, expired or revoked. |
-| `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
+| `403` | You cannot access the workspace or your role does not allow this, or the bucket is managed by Rumpty (`managed: true`) and is read-only. |
 | `404` | The object (or its bucket) does not exist in this workspace, or was already deleted. |
 | `409` | The object's bucket is being deleted. |
 

@@ -116,6 +116,12 @@ The VM's current status.
 
 </Param>
 
+<Param name={"weight"} type={"integer"} constraints={"min 1 · max 100"}>
+
+Relative share of traffic.
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -177,6 +183,16 @@ The VM's current status.
 </Param>
 
 <Param name={"allowed_cidrs"} type={"array of strings"}>
+
+</Param>
+
+<Param name={"algorithm"} type={"string"} enumValues={["round_robin","least_requests","source_ip"]}>
+
+</Param>
+
+<Param name={"slow_start_seconds"} type={"integer"}>
+
+`0` when slow start is off.
 
 </Param>
 
@@ -284,7 +300,8 @@ result = response.json()
       {
         "vm_uid": "string",
         "vm_name": "string",
-        "vm_status": "string"
+        "vm_status": "string",
+        "weight": 0
       }
     ],
     "health_check": {
@@ -304,6 +321,8 @@ result = response.json()
     "allowed_cidrs": [
       "string"
     ],
+    "algorithm": "round_robin",
+    "slow_start_seconds": 0,
     "operation_id": "string",
     "last_failure": "string",
     "created_at": "2026-11-18T10:24:00Z",

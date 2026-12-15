@@ -19,7 +19,9 @@ import {ApiPage, ApiMain, ApiAside, Endpoint, Param, ParamChildren, ResponseBloc
 <Endpoint method={"POST"} path={"/v1/load-balancers/{uid}/targets"} />
 
 Adds VMs to the load balancer. VMs that are already targets are skipped; if all of them
-are, the request returns `409`. A load balancer can have at most 10 targets.
+are, the request returns `409`. A load balancer can have at most 10 targets. `weight`
+applies to every VM added; to change one target's weight later, use
+[Update a load balancer target](/api/load-balancers/update-a-load-balancer-target).
 
 ## Authentication
 
@@ -55,6 +57,12 @@ or load balancer returns `409` with `action: idempotency_key_reused`.
 <Param name={"vm_uids"} type={"array of strings"} required>
 
 VMs to add.
+
+</Param>
+
+<Param name={"weight"} type={"integer"} defaultValue={"1"} constraints={"min 1 · max 100"}>
+
+Relative share of traffic. A VM with weight 3 gets about three times the requests of a VM with weight 1.
 
 </Param>
 
@@ -158,6 +166,12 @@ The VM's current status.
 
 </Param>
 
+<Param name={"weight"} type={"integer"} constraints={"min 1 · max 100"}>
+
+Relative share of traffic.
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -219,6 +233,16 @@ The VM's current status.
 </Param>
 
 <Param name={"allowed_cidrs"} type={"array of strings"}>
+
+</Param>
+
+<Param name={"algorithm"} type={"string"} enumValues={["round_robin","least_requests","source_ip"]}>
+
+</Param>
+
+<Param name={"slow_start_seconds"} type={"integer"}>
+
+`0` when slow start is off.
 
 </Param>
 
@@ -350,6 +374,12 @@ The VM's current status.
 
 </Param>
 
+<Param name={"weight"} type={"integer"} constraints={"min 1 · max 100"}>
+
+Relative share of traffic.
+
+</Param>
+
 </ParamChildren>
 
 </Param>
@@ -414,6 +444,16 @@ The VM's current status.
 
 </Param>
 
+<Param name={"algorithm"} type={"string"} enumValues={["round_robin","least_requests","source_ip"]}>
+
+</Param>
+
+<Param name={"slow_start_seconds"} type={"integer"}>
+
+`0` when slow start is off.
+
+</Param>
+
 <Param name={"operation_id"} type={"string"}>
 
 The latest operation on this load balancer.
@@ -446,7 +486,7 @@ Why the last change failed
 
 | Status | Meaning |
 |---|---|
-| `400` | The request was malformed or failed validation. |
+| `400` | Validation failed, for example `vm_uids must list at least one vm` or `weight must be between 1 and 100`. |
 | `401` | The API key is missing, invalid, expired or revoked. |
 | `403` | You cannot access the workspace, your role does not allow this action, or the account is suspended. |
 | `404` | The resource does not exist or you cannot access it. |
@@ -470,7 +510,8 @@ curl -X POST "https://api.rumptycloud.com/v1/load-balancers/<uid>/targets" \
   -d '{
   "vm_uids": [
     "019a8f2e-3c4d-7e5f-8a6b-7c8d9e0f1a2b"
-  ]
+  ],
+  "weight": 2
 }'
 ```
 
@@ -490,7 +531,8 @@ const response = await fetch("https://api.rumptycloud.com/v1/load-balancers/<uid
   body: JSON.stringify({
     "vm_uids": [
       "019a8f2e-3c4d-7e5f-8a6b-7c8d9e0f1a2b"
-    ]
+    ],
+    "weight": 2
   }),
 });
 
@@ -512,6 +554,7 @@ response = requests.post(
         "vm_uids": [
             "019a8f2e-3c4d-7e5f-8a6b-7c8d9e0f1a2b",
         ],
+        "weight": 2,
     },
 )
 
@@ -549,7 +592,8 @@ result = response.json()
         {
           "vm_uid": "019a8f2c-7d41-7b3e-9c55-4e2f1a6b8d90",
           "vm_name": "web-1",
-          "vm_status": "running"
+          "vm_status": "running",
+          "weight": 1
         }
       ],
       "health_check": {
@@ -567,6 +611,8 @@ result = response.json()
         "ttl_seconds": 300
       },
       "allowed_cidrs": [],
+      "algorithm": "round_robin",
+      "slow_start_seconds": 0,
       "operation_id": "019a8f70-1b2c-7d3e-8f40-5a6b7c8d9e01",
       "created_at": "2026-11-26T10:00:00Z",
       "updated_at": "2026-11-26T10:00:00Z"
@@ -602,7 +648,8 @@ result = response.json()
         {
           "vm_uid": "string",
           "vm_name": "string",
-          "vm_status": "string"
+          "vm_status": "string",
+          "weight": 0
         }
       ],
       "health_check": {
@@ -622,6 +669,8 @@ result = response.json()
       "allowed_cidrs": [
         "string"
       ],
+      "algorithm": "round_robin",
+      "slow_start_seconds": 0,
       "operation_id": "string",
       "last_failure": "string",
       "created_at": "2026-11-18T10:24:00Z",
@@ -638,7 +687,7 @@ result = response.json()
 ```json
 {
   "success": false,
-  "message": "invalid request",
+  "message": "weight must be between 1 and 100",
   "code": 400
 }
 ```

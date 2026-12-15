@@ -105,6 +105,12 @@ First 8 characters of the token's identifier, used to recognise the key.
 
 </Param>
 
+<Param name={"last_four"} type={"string"} required>
+
+Last 4 characters of the token, to tell keys apart. Empty for keys created before this field was added.
+
+</Param>
+
 <Param name={"scopes"} type={"array of strings"} required enumValues={["cli","mcp"]}>
 
 What the key can be used for.
@@ -237,6 +243,7 @@ result = response.json()
     "uid": "7c1e2f9a-4b3d-4e8f-9a1b-2c3d4e5f6a7b",
     "name": "CI deploy",
     "prefix": "3f9a1c2e",
+    "last_four": "5d4e",
     "scopes": [
       "cli"
     ],
